@@ -2,7 +2,6 @@ import { Component, computed, effect, input, output, signal } from '@angular/cor
 import { FormField, form, min, required, submit } from '@angular/forms/signals';
 
 export interface SpoolFormValue {
-  code: string;
   brand: string;
   material: string;
   color: string;
@@ -24,9 +23,11 @@ export interface SpoolFormValue {
           : 'Registre a bobina e o valor total da compra; valores acima de zero também entram como despesa de filamento no Financeiro.' }}</p>
       </div></div>
       <form class="inline-form spool-form" novalidate (submit)="submitForm($event)">
-        <label>Código<input [formField]="spoolForm.code">
-          @if (spoolForm.code().touched() && spoolForm.code().invalid()) { <small class="field-error">Informe o código.</small> }
-        </label>
+        @if (editing()) {
+          <label>Código<input [value]="initialValue()?.code ?? ''" readonly></label>
+        } @else {
+          <p>O código da bobina será gerado automaticamente.</p>
+        }
         <label>Marca<input [formField]="spoolForm.brand">
           @if (spoolForm.brand().touched() && spoolForm.brand().invalid()) { <small class="field-error">Informe a marca.</small> }
         </label>
@@ -63,24 +64,31 @@ export interface SpoolFormValue {
 })
 export class SpoolFormComponent {
   readonly resetKey = input(0);
-  readonly initialValue = input<SpoolFormValue | null>(null);
+  readonly initialValue = input<(SpoolFormValue & { code: string }) | null>(null);
   readonly saving = input(false);
   readonly submitted = output<SpoolFormValue>();
   readonly cancelled = output<void>();
   readonly editing = computed(() => this.initialValue() !== null);
   readonly model = signal<SpoolFormValue>({
-    code: '', brand: '', material: 'PLA', color: '', initialGrams: 1000,
+    brand: '', material: 'PLA', color: '', initialGrams: 1000,
     minimumAlertGrams: 100, purchaseCost: 0,
   });
   readonly #resetEffect = effect(() => {
     this.resetKey();
-    this.model.set(this.initialValue() ?? {
-      code: '', brand: '', material: 'PLA', color: '', initialGrams: 1000,
+    const initialValue = this.initialValue();
+    this.model.set(initialValue ? {
+      brand: initialValue.brand,
+      material: initialValue.material,
+      color: initialValue.color,
+      initialGrams: initialValue.initialGrams,
+      minimumAlertGrams: initialValue.minimumAlertGrams,
+      purchaseCost: initialValue.purchaseCost,
+    } : {
+      brand: '', material: 'PLA', color: '', initialGrams: 1000,
       minimumAlertGrams: 100, purchaseCost: 0,
     });
   });
   readonly spoolForm = form(this.model, (path) => {
-    required(path.code, { message: 'Informe o código da bobina.' });
     required(path.brand, { message: 'Informe a marca.' });
     required(path.material, { message: 'Informe o material.' });
     required(path.color, { message: 'Informe a cor.' });
@@ -96,7 +104,6 @@ export class SpoolFormComponent {
         const value = this.model();
         this.submitted.emit({
           ...value,
-          code: value.code.trim(),
           brand: value.brand.trim(),
           color: value.color.trim(),
         });

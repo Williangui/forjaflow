@@ -150,7 +150,6 @@ class ForjaflowApplicationTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
-                                  "code":"SPOOL-TEST-1",
                                   "brand":"Forja",
                                   "material":"PLA",
                                   "color":"Preto",
@@ -160,6 +159,7 @@ class ForjaflowApplicationTests {
                                 }
                                 """))
                 .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.code").value("BOBINA-000001"))
                 .andExpect(jsonPath("$.remainingGrams").value(1000))
                 .andReturn();
         String spoolId = new ObjectMapper()
@@ -171,7 +171,7 @@ class ForjaflowApplicationTests {
                         .param("from", today).param("to", today)
                         .with(user("admin")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.description == 'Filament purchase - SPOOL-TEST-1')].amount")
+                .andExpect(jsonPath("$[?(@.description == 'Filament purchase - BOBINA-000001')].amount")
                         .value(org.hamcrest.Matchers.contains(50.0)));
 
         mockMvc.perform(post("/api/v1/inventory/spools/{spoolId}/movements", spoolId)

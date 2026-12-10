@@ -3,13 +3,11 @@ package br.com.forjaflow.inventory.adapter.inbound.web.dto;
 import br.com.forjaflow.catalog.domain.Material;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
 public record UpdateSpoolRequest(
-        @NotBlank String code,
         String brand,
         @NotNull Material material,
         String color,

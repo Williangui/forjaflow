@@ -11,4 +11,8 @@ public interface FilamentSpoolPort extends CrudRepositoryPort<FilamentSpool, UUI
     Optional<FilamentSpool> findLockedById(UUID id);
 
     List<FilamentSpool> findAllByOrderByCodeAsc();
+
+    boolean existsByCode(String code);
+
+    long nextSpoolCodeSequenceValue();
 }

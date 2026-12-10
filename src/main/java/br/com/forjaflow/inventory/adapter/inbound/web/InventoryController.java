@@ -1,6 +1,5 @@
 package br.com.forjaflow.inventory.adapter.inbound.web;
 
-import br.com.forjaflow.catalog.domain.Material;
 import br.com.forjaflow.inventory.domain.FilamentSpool;
 import br.com.forjaflow.inventory.domain.StockMovement;
 import br.com.forjaflow.inventory.domain.StockMovementType;
@@ -37,7 +36,6 @@ public class InventoryController {
     @ResponseStatus(HttpStatus.CREATED)
     public SpoolResponse createSpool(@Valid @RequestBody CreateSpoolRequest request) {
         return SpoolResponse.from(spoolPurchases.registerPurchase(
-                request.code(),
                 request.brand(),
                 request.material(),
                 request.color(),
@@ -64,7 +62,6 @@ public class InventoryController {
     ) {
         return SpoolResponse.from(inventory.updateSpool(
                 spoolId,
-                request.code(),
                 request.brand(),
                 request.material(),
                 request.color(),

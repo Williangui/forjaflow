@@ -12,6 +12,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface FilamentSpoolRepository extends JpaRepository<FilamentSpool, UUID>, FilamentSpoolPort {
+    @Query(value = "select nextval('filament_spool_code_seq')", nativeQuery = true)
+    @Override
+    long nextSpoolCodeSequenceValue();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select spool from FilamentSpool spool where spool.id = :id")
     Optional<FilamentSpool> findLockedById(@Param("id") UUID id);

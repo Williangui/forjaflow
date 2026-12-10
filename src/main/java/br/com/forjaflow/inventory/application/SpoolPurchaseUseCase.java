@@ -22,7 +22,6 @@ public class SpoolPurchaseUseCase {
     private final FinanceUseCase finance;
 
     public FilamentSpool registerPurchase(
-            String code,
             String brand,
             Material material,
             String color,
@@ -31,7 +30,7 @@ public class SpoolPurchaseUseCase {
             BigDecimal purchaseCost
     ) {
         FilamentSpool spool = inventory.createSpool(
-                code, brand, material, color, initialGrams, minimumAlertGrams, purchaseCost);
+                brand, material, color, initialGrams, minimumAlertGrams, purchaseCost);
         if (purchaseCost.signum() > 0) {
             finance.createEntry(
                     FinanceEntryType.EXPENSE,

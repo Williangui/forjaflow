@@ -31,14 +31,16 @@ class InventoryUseCaseTest {
     @BeforeEach
     void setUp() {
         reset(spools, movements);
+        when(spools.nextSpoolCodeSequenceValue()).thenReturn(1L, 2L, 3L, 4L, 5L);
         when(spools.save(any(FilamentSpool.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(movements.save(any(StockMovement.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
     void createsListsAndFindsSpoolsAndMovements() {
-        FilamentSpool spool = useCase.createSpool("SPOOL-1", "Forja", Material.PLA, "Black",
+        FilamentSpool spool = useCase.createSpool("Forja", Material.PLA, "Black",
                 BigDecimal.valueOf(1000), BigDecimal.valueOf(100), BigDecimal.valueOf(50));
+        assertThat(spool.getCode()).isEqualTo("BOBINA-000001");
         assertThat(spool.getRemainingGrams()).isEqualByComparingTo("1000");
 
         when(spools.findAllByOrderByCodeAsc()).thenReturn(List.of(spool));
@@ -48,6 +50,27 @@ class InventoryUseCaseTest {
         assertThat(useCase.listSpools()).containsExactly(spool);
         assertThat(useCase.getSpool(spool.getId())).isSameAs(spool);
         assertThat(useCase.listMovements(spool.getId())).isEmpty();
+    }
+
+    @Test
+    void generatesSequentialCodesForSpools() {
+        FilamentSpool first = useCase.createSpool("Forja", Material.PLA, "Black",
+                BigDecimal.valueOf(1000), BigDecimal.valueOf(100), BigDecimal.ZERO);
+        FilamentSpool second = useCase.createSpool("Forja", Material.PETG, "White",
+                BigDecimal.valueOf(1000), BigDecimal.valueOf(100), BigDecimal.ZERO);
+
+        assertThat(first.getCode()).isEqualTo("BOBINA-000001");
+        assertThat(second.getCode()).isEqualTo("BOBINA-000002");
+    }
+
+    @Test
+    void skipsCodesAlreadyUsedByExistingSpools() {
+        when(spools.existsByCode("BOBINA-000001")).thenReturn(true);
+
+        FilamentSpool spool = useCase.createSpool("Forja", Material.PLA, "Black",
+                BigDecimal.valueOf(1000), BigDecimal.valueOf(100), BigDecimal.ZERO);
+
+        assertThat(spool.getCode()).isEqualTo("BOBINA-000002");
     }
 
     @Test

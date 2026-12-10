@@ -92,7 +92,6 @@ public class FilamentSpool extends AuditedEntity {
     }
 
     public BigDecimal correctDetails(
-            String code,
             String brand,
             Material material,
             String color,
@@ -106,7 +105,6 @@ public class FilamentSpool extends AuditedEntity {
             throw new IllegalArgumentException(ErrorMessages.INITIAL_GRAMS_BELOW_CONSUMED_AMOUNT);
         }
 
-        this.code = requireText(code, ValidationFieldLabels.SPOOL_CODE);
         this.brand = brand;
         this.material = Objects.requireNonNull(material, ErrorMessages.MATERIAL_REQUIRED);
         this.color = color;

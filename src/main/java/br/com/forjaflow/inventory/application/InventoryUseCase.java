@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -26,7 +27,6 @@ public class InventoryUseCase {
     private final StockMovementPort movements;
 
     public FilamentSpool createSpool(
-            String code,
             String brand,
             Material material,
             String color,
@@ -34,6 +34,10 @@ public class InventoryUseCase {
             BigDecimal minimumAlertGrams,
             BigDecimal purchaseCost
     ) {
+        String code;
+        do {
+            code = String.format(Locale.ROOT, "BOBINA-%06d", spools.nextSpoolCodeSequenceValue());
+        } while (spools.existsByCode(code));
         FilamentSpool spool = spools.save(new FilamentSpool(
                 code, brand, material, color, initialGrams, minimumAlertGrams, purchaseCost));
         movements.save(new StockMovement(
@@ -61,7 +65,6 @@ public class InventoryUseCase {
 
     public FilamentSpool updateSpool(
             UUID id,
-            String code,
             String brand,
             Material material,
             String color,
@@ -73,7 +76,7 @@ public class InventoryUseCase {
                 .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
                         ErrorMessages.FILAMENT_SPOOL_NOT_FOUND, id)));
         BigDecimal initialGramsDifference = spool.correctDetails(
-                code, brand, material, color, initialGrams, minimumAlertGrams, purchaseCost);
+                brand, material, color, initialGrams, minimumAlertGrams, purchaseCost);
         spools.save(spool);
 
         if (initialGramsDifference.signum() != 0) {
