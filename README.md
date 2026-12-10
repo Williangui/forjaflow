@@ -34,9 +34,9 @@ O Render fornece a porta na variável `PORT`, que a aplicação já usa. Após o
 
 ## Publicar o frontend no Render
 
-O mesmo `render.yaml` também define um site estático gratuito chamado `forjaflow-frontend`. No painel Render, abra o Blueprint do repositório e aplique as mudanças para criar esse serviço. Configure `API_BASE_URL` nas variáveis do site com a URL HTTPS real do serviço da API (ex.: `https://forjaflow-api.onrender.com`, sem `/api` e sem barra final). O Render usará esse valor ao compilar o Angular; o rewrite configurado permite que rotas da aplicação continuem abrindo ao atualizar a página.
+O frontend tem um Blueprint independente em `frontend/render.yaml`, separado do Blueprint da API na raiz (`render.yaml`). Assim, cada serviço pode ser criado e atualizado sem alterar o outro. No Render, crie outro Blueprint a partir do mesmo repositório e, durante a configuração, escolha `frontend/render.yaml` como o caminho do Blueprint. Esse arquivo define o site estático gratuito `forjaflow-frontend`, com build Angular e rewrite para suportar atualização em rotas da aplicação.
 
-No serviço da API, defina `APP_CORS_ALLOWED_ORIGINS` com a origem do site estático — normalmente `https://forjaflow-frontend.onrender.com`, sem caminho nem barra final. Se o Render atribuir outro endereço ao serviço, use a URL exibida no painel. Após salvar alterações de variáveis, faça novo deploy dos serviços. O domínio do site frontend aparece na página do serviço estático.
+Configure `API_BASE_URL` nas variáveis do site com a URL HTTPS real do serviço da API (ex.: `https://forjaflow-api.onrender.com`, sem `/api` e sem barra final). No serviço da API, defina `APP_CORS_ALLOWED_ORIGINS` com a origem do site estático — normalmente `https://forjaflow-frontend.onrender.com`, sem caminho nem barra final. Se o Render atribuir outro endereço ao site, use a URL exibida no painel. Após salvar alterações de variáveis, faça novo deploy dos serviços.
 
 ## Executar com Docker Compose
 
