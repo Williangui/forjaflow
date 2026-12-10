@@ -1,3 +1,51 @@
 spring:
   application:
     name: forjaflow
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/forjaflow}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:forjaflow}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:forjaflow-dev}}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+server:
+  port: ${PORT:${SERVER_PORT:8080}}
+forjaflow:
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}
+  marketplace:
+    webhooks:
+      poll-interval: ${MARKETPLACE_WEBHOOK_POLL_INTERVAL:1000}
+  security:
+    admin-user: ${APP_ADMIN_USER:admin}
+    admin-password: ${APP_ADMIN_PASSWORD}
+    jwt-secret: ${FORJAFLOW_JWT_SECRET}
+  files:
+    path: ${FILE_STORAGE_PATH:data/files}
+  storage:
+    provider: ${FILE_STORAGE_PROVIDER:local}
+    s3:
+      endpoint: ${S3_ENDPOINT:}
+      bucket: ${S3_BUCKET:}
+      region: ${S3_REGION:us-east-1}
+      access-key: ${S3_ACCESS_KEY:}
+      secret-key: ${S3_SECRET_KEY:}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
