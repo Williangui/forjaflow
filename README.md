@@ -6,7 +6,7 @@ ERP para operação de impressão 3D: API Java 25/Spring Boot 4 e aplicação we
 
 O workflow `.github/workflows/deploy-pages.yml` compila e publica o frontend Angular automaticamente quando há push na branch `master` (ou manualmente pela aba **Actions**). Para usar o GitHub Pages sem custo, deixe o repositório público e, em **Settings → Pages → Build and deployment**, selecione **GitHub Actions**. O endereço será `https://<usuario>.github.io/<repositorio>/` (ou `https://<usuario>.github.io/` para o repositório pessoal).
 
-O GitHub Pages hospeda apenas conteúdo estático: ele não executa a API Spring Boot nem o PostgreSQL. Como as telas usam `/api/v1`, login e operações do ERP não funcionarão nessa publicação sem hospedar a API e o banco em outro serviço, configurar o endereço da API no frontend e permitir a origem do Pages no CORS do backend. O frontend publicado serve como demonstração visual; para o sistema completo, use uma hospedagem que execute também o backend.
+O GitHub Pages hospeda apenas conteúdo estático: ele não executa a API Spring Boot nem o PostgreSQL. Para conectar as telas ao backend, adicione em **Settings → Secrets and variables → Actions → Variables** a variável `API_BASE_URL` com a URL pública do serviço Render, sem barra final nem caminho `/api` (por exemplo, `https://forjaflow-api.onrender.com`). O workflow injeta esse endereço na build; execute novamente o workflow **Deploy frontend to GitHub Pages** depois de salvar a variável. No Render, configure `APP_CORS_ALLOWED_ORIGINS` com a origem do Pages, sem o caminho do repositório, por exemplo `https://<usuario>.github.io`. Sem ambas as configurações, o frontend não consegue chamar a API.
 
 ## Preparar PostgreSQL no Neon
 
