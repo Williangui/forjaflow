@@ -32,6 +32,12 @@ O arquivo `render.yaml` configura um Web Service gratuito que compila a API pelo
 
 O Render fornece a porta na variável `PORT`, que a aplicação já usa. Após o deploy, a API ficará em `https://<nome-do-servico>.onrender.com`; use `/actuator/health` para verificar o serviço. O plano gratuito pode suspender o serviço após inatividade, aumentando o tempo da primeira resposta. Ele não fornece disco persistente: arquivos enviados localmente podem desaparecer em reinícios e deploys. Configure armazenamento S3 compatível antes de guardar arquivos importantes.
 
+## Publicar o frontend no Render
+
+O mesmo `render.yaml` também define um site estático gratuito chamado `forjaflow-frontend`. No painel Render, abra o Blueprint do repositório e aplique as mudanças para criar esse serviço. Configure `API_BASE_URL` nas variáveis do site com a URL HTTPS real do serviço da API (ex.: `https://forjaflow-api.onrender.com`, sem `/api` e sem barra final). O Render usará esse valor ao compilar o Angular; o rewrite configurado permite que rotas da aplicação continuem abrindo ao atualizar a página.
+
+No serviço da API, defina `APP_CORS_ALLOWED_ORIGINS` com a origem do site estático — normalmente `https://forjaflow-frontend.onrender.com`, sem caminho nem barra final. Se o Render atribuir outro endereço ao serviço, use a URL exibida no painel. Após salvar alterações de variáveis, faça novo deploy dos serviços. O domínio do site frontend aparece na página do serviço estático.
+
 ## Executar com Docker Compose
 
 1. Copie `.env.example` para `.env` e substitua as senhas de banco e administrador por valores fortes. Gere `FORJAFLOW_JWT_SECRET` com uma chave aleatória Base64 de pelo menos 32 bytes; por exemplo, `docker run --rm node:26-alpine node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`.
