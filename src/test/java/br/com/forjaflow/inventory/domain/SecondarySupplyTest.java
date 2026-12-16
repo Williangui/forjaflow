@@ -10,6 +10,30 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SecondarySupplyTest {
     @Test
+    void createsAndNormalizesCharacteristicCategoriesAndValues() {
+        SupplyCharacteristicCategory category = new SupplyCharacteristicCategory(" Cor ");
+        SupplyCharacteristicValue value = category.addValue(" Verde ");
+
+        assertThat(category.getName()).isEqualTo("Cor");
+        assertThat(category.getValues()).containsExactly(value);
+        assertThat(value.getCategory()).isSameAs(category);
+        assertThat(value.getValue()).isEqualTo("Verde");
+    }
+
+    @Test
+    void rejectsMissingCharacteristicCategoryAndValueNames() {
+        assertThatThrownBy(() -> new SupplyCharacteristicCategory(null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new SupplyCharacteristicCategory("  "))
+                .isInstanceOf(IllegalArgumentException.class);
+        SupplyCharacteristicCategory category = new SupplyCharacteristicCategory("Cor");
+        assertThatThrownBy(() -> new SupplyCharacteristicValue(null, "Verde"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> category.addValue(" "))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void normalizesSupplyDetailsAndTracksInboundAndOutboundMovements() {
         SecondarySupply supply = new SecondarySupply(
                 "  BOX-1 ", "  Shipping box ", " unit ", BigDecimal.ONE, new BigDecimal("2.50"));

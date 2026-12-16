@@ -4,8 +4,11 @@ import br.com.forjaflow.inventory.domain.SecondarySupplyMovement;
 import br.com.forjaflow.inventory.application.InventoryManagementUseCase;
 import br.com.forjaflow.inventory.application.dto.FinishedGoodsView;
 import br.com.forjaflow.inventory.application.dto.SupplyView;
+import br.com.forjaflow.inventory.application.dto.SupplyCharacteristicCategoryView;
 import br.com.forjaflow.inventory.adapter.inbound.web.dto.FinishedGoodsRequest;
 import br.com.forjaflow.inventory.adapter.inbound.web.dto.MinimumStockRequest;
+import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyCharacteristicCategoryRequest;
+import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyCharacteristicValueRequest;
 import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyMovementRequest;
 import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyRequest;
 import jakarta.validation.Valid;
@@ -31,7 +34,26 @@ public class ErpInventoryController {
     @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
     public SupplyView createSupply(@Valid @RequestBody SupplyRequest request) {
         return inventory.createSupply(request.sku(), request.name(), request.unit(),
-                request.minimumQuantity(), request.unitCost());
+                request.minimumQuantity(), request.unitCost(), request.characteristicValueId());
+    }
+
+    @PostMapping("/supply-characteristics/categories")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
+    public SupplyCharacteristicCategoryView createSupplyCharacteristicCategory(
+            @Valid @RequestBody SupplyCharacteristicCategoryRequest request) {
+        return inventory.createSupplyCharacteristicCategory(request.name());
+    }
+
+    @GetMapping("/supply-characteristics/categories")
+    public List<SupplyCharacteristicCategoryView> listSupplyCharacteristicCategories() {
+        return inventory.listSupplyCharacteristicCategories();
+    }
+
+    @PostMapping("/supply-characteristics/categories/{categoryId}/values")
+    @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
+    public SupplyCharacteristicCategoryView addSupplyCharacteristicValue(
+            @PathVariable UUID categoryId, @Valid @RequestBody SupplyCharacteristicValueRequest request) {
+        return inventory.addSupplyCharacteristicValue(categoryId, request.value());
     }
 
     @GetMapping("/supplies")

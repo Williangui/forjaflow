@@ -4,6 +4,8 @@ import br.com.forjaflow.inventory.adapter.inbound.web.dto.FinishedGoodsRequest;
 import br.com.forjaflow.inventory.adapter.inbound.web.dto.MinimumStockRequest;
 import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyMovementRequest;
 import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyRequest;
+import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyCharacteristicCategoryRequest;
+import br.com.forjaflow.inventory.adapter.inbound.web.dto.SupplyCharacteristicValueRequest;
 import br.com.forjaflow.inventory.application.InventoryManagementUseCase;
 import org.junit.jupiter.api.Test;
 
@@ -20,16 +22,28 @@ class ErpInventoryControllerTest {
     @Test
     void delegatesSupplyOperations() {
         UUID supplyId = UUID.randomUUID();
-        SupplyRequest request = new SupplyRequest("BOX", "Box", "unit", BigDecimal.ONE, BigDecimal.TEN);
+        SupplyRequest request = new SupplyRequest("BOX", "Box", "unit", BigDecimal.ONE, BigDecimal.TEN, null);
         SupplyMovementRequest movement = new SupplyMovementRequest(null, BigDecimal.ONE, "IN", "Purchase");
 
         controller.createSupply(request);
         controller.listSupplies();
         controller.moveSupply(supplyId, movement);
 
-        verify(inventory).createSupply("BOX", "Box", "unit", BigDecimal.ONE, BigDecimal.TEN);
+        verify(inventory).createSupply("BOX", "Box", "unit", BigDecimal.ONE, BigDecimal.TEN, null);
         verify(inventory).listSupplies();
         verify(inventory).moveSupply(supplyId, null, BigDecimal.ONE, "IN", "Purchase");
+    }
+
+    @Test
+    void delegatesSupplyCharacteristicOperations() {
+        UUID categoryId = UUID.randomUUID();
+        controller.createSupplyCharacteristicCategory(new SupplyCharacteristicCategoryRequest("Cor"));
+        controller.listSupplyCharacteristicCategories();
+        controller.addSupplyCharacteristicValue(categoryId, new SupplyCharacteristicValueRequest("Verde"));
+
+        verify(inventory).createSupplyCharacteristicCategory("Cor");
+        verify(inventory).listSupplyCharacteristicCategories();
+        verify(inventory).addSupplyCharacteristicValue(categoryId, "Verde");
     }
 
     @Test

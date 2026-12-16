@@ -12,6 +12,14 @@ interface SupplyRecord {
   quantity: number;
   minimumQuantity: number;
   unitCost: number;
+  characteristicCategory: string | null;
+  characteristicValue: string | null;
+}
+
+interface CharacteristicCategory {
+  id: string;
+  name: string;
+  values: Array<{ id: string; value: string }>;
 }
 
 interface SupplyFormValue {
@@ -30,6 +38,15 @@ interface MovementFormValue {
   note: string;
 }
 
+interface CategoryFormValue {
+  name: string;
+}
+
+interface CharacteristicValueFormValue {
+  categoryId: string;
+  value: string;
+}
+
 @Component({
   selector: 'app-supplies-page',
   standalone: true,
@@ -40,6 +57,24 @@ interface MovementFormValue {
       @if (notice()) { <div class="alert success-message" role="status">{{ notice() }}</div> }
       @if (error()) { <div class="alert error-message" role="alert">{{ error() }}</div> }
       <section class="panel create-panel">
+        <div class="panel-heading"><div><h2>Características de insumos</h2>
+          <p>Cadastre categorias e valores para reutilizar no cadastro dos insumos.</p></div></div>
+        <form class="inline-form supply-form" novalidate (submit)="createCharacteristicCategory($event)">
+          <label>Nova categoria<input [formField]="categoryForm.name" placeholder="Ex.: Cor"></label>
+          <button class="primary-button" type="submit">+ Cadastrar categoria</button>
+        </form>
+        <form class="inline-form supply-form" novalidate (submit)="createCharacteristicValue($event)">
+          <label>Categoria<select [formField]="characteristicValueForm.categoryId">
+            <option value="">Selecione</option>
+            @for (category of characteristicCategories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
+          </select></label>
+          <label>Novo valor<input [formField]="characteristicValueForm.value" placeholder="Ex.: Verde"></label>
+          <button class="primary-button" type="submit">+ Adicionar valor</button>
+        </form>
+      </section>
+      <section class="panel create-panel">
         <div class="panel-heading"><div><h2>Novo insumo</h2><p>Cadastre caixas, etiquetas e materiais auxiliares.</p></div></div>
         <form class="inline-form supply-form" novalidate (submit)="createSupply($event)">
           <label>SKU<input [formField]="supplyForm.sku"></label>
@@ -47,6 +82,19 @@ interface MovementFormValue {
           <label>Unidade<input [formField]="supplyForm.unit" placeholder="un, m, kg"></label>
           <label>Estoque mínimo<input type="number" [formField]="supplyForm.minimumQuantity"></label>
           <label>Custo unitário (R$)<input type="number" step="0.0001" [formField]="supplyForm.unitCost"></label>
+          <label>Categoria da característica<select [value]="selectedCategoryId()" (change)="selectSupplyCategory($event)">
+            <option value="">Sem característica</option>
+            @for (category of characteristicCategories(); track category.id) {
+              <option [value]="category.id">{{ category.name }}</option>
+            }
+          </select></label>
+          <label>Valor<select [value]="selectedCharacteristicValueId()" (change)="selectSupplyCharacteristicValue($event)"
+            [disabled]="!selectedCategoryId()">
+            <option value="">Selecione</option>
+            @for (value of selectedCharacteristicValues(); track value.id) {
+              <option [value]="value.id">{{ value.value }}</option>
+            }
+          </select></label>
           <button class="primary-button" type="submit">+ Cadastrar insumo</button>
         </form>
       </section>
@@ -86,7 +134,11 @@ interface MovementFormValue {
               <article class="record-row">
                 <span class="record-symbol">▤</span>
                 <div class="record-main"><strong>{{ supply.name }} · {{ supply.sku }}</strong>
-                  <small>Saldo: {{ supply.quantity }} {{ supply.unit }} · Mínimo: {{ supply.minimumQuantity }} · Custo: R$ {{ supply.unitCost }}</small></div>
+                  <small>Saldo: {{ supply.quantity }} {{ supply.unit }} · Mínimo: {{ supply.minimumQuantity }} · Custo: R$ {{ supply.unitCost }}
+                    @if (supply.characteristicCategory && supply.characteristicValue) {
+                      · {{ supply.characteristicCategory }}: {{ supply.characteristicValue }}
+                    }
+                  </small></div>
                 @if (supply.quantity <= supply.minimumQuantity) { <span class="record-status low-stock">Estoque baixo</span> }
               </article>
             }
@@ -103,7 +155,15 @@ export class SuppliesPageComponent {
     this.#reloadKey();
     return '/api/v1/inventory/supplies';
   });
+  readonly #characteristics = httpResource<CharacteristicCategory[]>(
+    () => '/api/v1/inventory/supply-characteristics/categories',
+  );
   readonly supplies = computed(() => this.#supplies.hasValue() ? this.#supplies.value() : []);
+  readonly characteristicCategories = computed(() => this.#characteristics.hasValue() ? this.#characteristics.value() : []);
+  readonly selectedCategoryId = signal('');
+  readonly selectedCharacteristicValueId = signal('');
+  readonly selectedCharacteristicValues = computed(() => this.characteristicCategories()
+    .find((category) => category.id === this.selectedCategoryId())?.values ?? []);
   readonly loading = this.#supplies.isLoading;
   readonly loadError = computed(() => this.#supplies.error() ? 'Verifique a conexão com a API.' : '');
   readonly notice = signal('');
@@ -111,6 +171,8 @@ export class SuppliesPageComponent {
   readonly supplyModel = signal<SupplyFormValue>({
     sku: '', name: '', unit: 'un', minimumQuantity: 0, unitCost: 0,
   });
+  readonly categoryModel = signal<CategoryFormValue>({ name: '' });
+  readonly characteristicValueModel = signal<CharacteristicValueFormValue>({ categoryId: '', value: '' });
   readonly movementModel = signal<MovementFormValue>({
     supplyId: '', type: 'PURCHASE', quantity: 1, direction: 'IN', note: '',
   });
@@ -130,16 +192,36 @@ export class SuppliesPageComponent {
     min(path.quantity, 0.001);
     maxLength(path.note, 500);
   });
+  readonly categoryForm = form(this.categoryModel, (path) => {
+    required(path.name);
+    maxLength(path.name, 80);
+  });
+  readonly characteristicValueForm = form(this.characteristicValueModel, (path) => {
+    required(path.categoryId);
+    required(path.value);
+    maxLength(path.value, 80);
+  });
   readonly movementType = computed(() => this.movementModel().type);
 
   createSupply(event: SubmitEvent): void {
     event.preventDefault();
+    this.notice.set('');
+    this.error.set('');
     void submit(this.supplyForm, {
       action: async () => {
-        this.#api.create('inventory/supplies', this.supplyModel()).subscribe({
+        if (this.selectedCategoryId() && !this.selectedCharacteristicValueId()) {
+          this.error.set('Selecione um valor para a característica escolhida.');
+          return undefined;
+        }
+        this.#api.create('inventory/supplies', {
+          ...this.supplyModel(),
+          characteristicValueId: this.selectedCharacteristicValueId() || null,
+        }).subscribe({
           next: () => {
             this.notice.set('Insumo cadastrado com sucesso.');
             this.supplyModel.set({ sku: '', name: '', unit: 'un', minimumQuantity: 0, unitCost: 0 });
+            this.selectedCategoryId.set('');
+            this.selectedCharacteristicValueId.set('');
             this.reload();
           },
           error: (error: HttpErrorResponse) => this.error.set(apiError(error)),
@@ -147,6 +229,58 @@ export class SuppliesPageComponent {
         return undefined;
       },
     });
+  }
+
+  createCharacteristicCategory(event: SubmitEvent): void {
+    event.preventDefault();
+    this.notice.set('');
+    this.error.set('');
+    void submit(this.categoryForm, {
+      action: async () => {
+        this.#api.create('inventory/supply-characteristics/categories', {
+          name: this.categoryModel().name.trim(),
+        }).subscribe({
+          next: () => {
+            this.notice.set('Categoria cadastrada com sucesso.');
+            this.categoryModel.set({ name: '' });
+            this.#characteristics.reload();
+          },
+          error: (error: HttpErrorResponse) => this.error.set(apiError(error)),
+        });
+        return undefined;
+      },
+    });
+  }
+
+  createCharacteristicValue(event: SubmitEvent): void {
+    event.preventDefault();
+    this.notice.set('');
+    this.error.set('');
+    void submit(this.characteristicValueForm, {
+      action: async () => {
+        const value = this.characteristicValueModel();
+        this.#api.create(`inventory/supply-characteristics/categories/${value.categoryId}/values`, {
+          value: value.value.trim(),
+        }).subscribe({
+          next: () => {
+            this.notice.set('Valor cadastrado com sucesso.');
+            this.characteristicValueModel.set({ ...value, value: '' });
+            this.#characteristics.reload();
+          },
+          error: (error: HttpErrorResponse) => this.error.set(apiError(error)),
+        });
+        return undefined;
+      },
+    });
+  }
+
+  selectSupplyCategory(event: Event): void {
+    this.selectedCategoryId.set((event.target as HTMLSelectElement).value);
+    this.selectedCharacteristicValueId.set('');
+  }
+
+  selectSupplyCharacteristicValue(event: Event): void {
+    this.selectedCharacteristicValueId.set((event.target as HTMLSelectElement).value);
   }
 
   moveSupply(event: SubmitEvent): void {

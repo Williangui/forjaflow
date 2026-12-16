@@ -84,6 +84,13 @@ const activeProductionStatuses = new Set([
   'READY_FOR_PICKUP',
 ]);
 
+const activeOrderStatuses = new Set([
+  'RECEIVED',
+  'APPROVED',
+  'IN_PRODUCTION',
+  'READY_TO_SHIP',
+]);
+
 const orderStatusLabels: Record<string, string> = {
   RECEIVED: 'Recebido',
   APPROVED: 'Aprovado',
@@ -317,7 +324,7 @@ export class DashboardPageComponent {
   readonly metrics = computed<Metric[]>(() => {
     const orders = this.#orders.value() ?? [];
     const production = this.#production.value() ?? [];
-    const activeOrders = orders.filter((order) => ['RECEIVED', 'APPROVED'].includes(order.status)).length;
+    const activeOrders = orders.filter((order) => activeOrderStatuses.has(order.status)).length;
     const activeProduction = production.filter((order) => activeProductionStatuses.has(order.status)).length;
     const spools = this.#spools.value() ?? [];
     const finishedGoods = this.#finishedGoods.value() ?? [];
@@ -329,7 +336,7 @@ export class DashboardPageComponent {
     const accumulatedMinutes = printers.reduce((total, printer) => total + printer.accumulatedPrintMinutes, 0);
 
     return [
-      { label: 'Pedidos aguardando', value: this.countOrLoading(this.#orders, activeOrders), detail: 'Recebidos ou aprovados', icon: '⇄', tone: 'orange' },
+      { label: 'Pedidos em andamento', value: this.countOrLoading(this.#orders, activeOrders), detail: 'Recebidos, aprovados, em produção ou prontos para envio', icon: '⇄', tone: 'orange' },
       { label: 'Ordens em produção', value: this.countOrLoading(this.#production, activeProduction), detail: 'Em todas as etapas ativas', icon: '▥', tone: 'violet' },
       { label: 'Resultado do mês', value: this.isLoading(this.#profitLoss) ? '…' : this.formatMoney(monthlyNet), detail: 'Receitas menos despesas', icon: '$', tone: monthlyNet >= 0 ? 'green' : 'orange' },
       { label: 'Alertas de estoque', value: this.countOrLoading(this.#spools, lowStock), detail: 'Bobinas e produtos acabados', icon: '◉', tone: lowStock ? 'orange' : 'green' },

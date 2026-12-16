@@ -8,6 +8,8 @@ import br.com.forjaflow.inventory.domain.FinishedGoodsMovementDirection;
 import br.com.forjaflow.inventory.domain.FinishedGoodsMovementType;
 import br.com.forjaflow.inventory.domain.FinishedGoodsStock;
 import br.com.forjaflow.inventory.domain.SecondarySupply;
+import br.com.forjaflow.inventory.domain.SupplyCharacteristicCategory;
+import br.com.forjaflow.inventory.domain.SupplyCharacteristicValue;
 import br.com.forjaflow.inventory.domain.SecondarySupplyMovement;
 import br.com.forjaflow.inventory.domain.SecondarySupplyMovementDirection;
 import br.com.forjaflow.inventory.domain.SecondarySupplyMovementType;
@@ -15,8 +17,11 @@ import br.com.forjaflow.inventory.application.port.outbound.FinishedGoodsMovemen
 import br.com.forjaflow.inventory.application.port.outbound.FinishedGoodsStockPort;
 import br.com.forjaflow.inventory.application.port.outbound.SecondarySupplyMovementPort;
 import br.com.forjaflow.inventory.application.port.outbound.SecondarySupplyPort;
+import br.com.forjaflow.inventory.application.port.outbound.SupplyCharacteristicCategoryPort;
+import br.com.forjaflow.inventory.application.port.outbound.SupplyCharacteristicValuePort;
 import br.com.forjaflow.inventory.application.dto.FinishedGoodsView;
 import br.com.forjaflow.inventory.application.dto.SupplyView;
+import br.com.forjaflow.inventory.application.dto.SupplyCharacteristicCategoryView;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,11 +40,40 @@ public class InventoryManagementUseCase {
     private final FinishedGoodsStockPort finishedGoods;
     private final FinishedGoodsMovementPort finishedMovements;
     private final ProductVariationPort variations;
+    private final SupplyCharacteristicCategoryPort characteristicCategories;
+    private final SupplyCharacteristicValuePort characteristicValues;
 
-    public SupplyView createSupply(String sku, String name, String unit, BigDecimal minimumQuantity, BigDecimal unitCost) {
+    public SupplyView createSupply(String sku, String name, String unit, BigDecimal minimumQuantity,
+                                   BigDecimal unitCost, UUID characteristicValueId) {
+        SupplyCharacteristicValue characteristicValue = characteristicValueId == null ? null
+                : characteristicValues.findById(characteristicValueId).orElseThrow(() -> new EntityNotFoundException(
+                        "Valor de característica não encontrado: " + characteristicValueId));
         return SupplyView.from(supplies.save(new SecondarySupply(sku, name, unit,
                 minimumQuantity == null ? BigDecimal.ZERO : minimumQuantity,
-                unitCost == null ? BigDecimal.ZERO : unitCost)));
+                unitCost == null ? BigDecimal.ZERO : unitCost, characteristicValue)));
+    }
+
+    public SupplyCharacteristicCategoryView createSupplyCharacteristicCategory(String name) {
+        if (name != null && characteristicCategories.findByNameIgnoreCase(name.trim()).isPresent()) {
+            throw new IllegalArgumentException("Já existe uma categoria com esse nome.");
+        }
+        return SupplyCharacteristicCategoryView.from(characteristicCategories.save(
+                new SupplyCharacteristicCategory(name)));
+    }
+
+    public List<SupplyCharacteristicCategoryView> listSupplyCharacteristicCategories() {
+        return characteristicCategories.findAllByOrderByNameAsc().stream()
+                .map(SupplyCharacteristicCategoryView::from).toList();
+    }
+
+    public SupplyCharacteristicCategoryView addSupplyCharacteristicValue(UUID categoryId, String value) {
+        SupplyCharacteristicCategory category = characteristicCategories.findById(categoryId)
+                .orElseThrow(() -> new EntityNotFoundException("Categoria de característica não encontrada: " + categoryId));
+        if (value != null && characteristicValues.findByCategory_IdAndValueIgnoreCase(categoryId, value.trim()).isPresent()) {
+            throw new IllegalArgumentException("Esse valor já existe nessa categoria.");
+        }
+        characteristicValues.save(category.addValue(value));
+        return SupplyCharacteristicCategoryView.from(category);
     }
 
     @Transactional(readOnly = true)

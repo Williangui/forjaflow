@@ -8,10 +8,14 @@ import br.com.forjaflow.inventory.application.port.outbound.FinishedGoodsMovemen
 import br.com.forjaflow.inventory.application.port.outbound.FinishedGoodsStockPort;
 import br.com.forjaflow.inventory.application.port.outbound.SecondarySupplyMovementPort;
 import br.com.forjaflow.inventory.application.port.outbound.SecondarySupplyPort;
+import br.com.forjaflow.inventory.application.port.outbound.SupplyCharacteristicCategoryPort;
+import br.com.forjaflow.inventory.application.port.outbound.SupplyCharacteristicValuePort;
 import br.com.forjaflow.inventory.domain.FinishedGoodsMovementDirection;
 import br.com.forjaflow.inventory.domain.FinishedGoodsStock;
 import br.com.forjaflow.inventory.domain.SecondarySupply;
 import br.com.forjaflow.inventory.domain.SecondarySupplyMovementType;
+import br.com.forjaflow.inventory.domain.SupplyCharacteristicCategory;
+import br.com.forjaflow.inventory.domain.SupplyCharacteristicValue;
 import br.com.forjaflow.shared.i18n.ErrorMessages;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,21 +39,29 @@ class InventoryManagementUseCaseTest {
     private final FinishedGoodsStockPort finishedGoods = mock(FinishedGoodsStockPort.class);
     private final FinishedGoodsMovementPort finishedMovements = mock(FinishedGoodsMovementPort.class);
     private final ProductVariationPort variations = mock(ProductVariationPort.class);
+    private final SupplyCharacteristicCategoryPort characteristicCategories = mock(SupplyCharacteristicCategoryPort.class);
+    private final SupplyCharacteristicValuePort characteristicValues = mock(SupplyCharacteristicValuePort.class);
     private final InventoryManagementUseCase useCase = new InventoryManagementUseCase(
-            supplies, supplyMovements, finishedGoods, finishedMovements, variations);
+            supplies, supplyMovements, finishedGoods, finishedMovements, variations,
+            characteristicCategories, characteristicValues);
 
     @BeforeEach
     void resetMocks() {
-        org.mockito.Mockito.reset(supplies, supplyMovements, finishedGoods, finishedMovements, variations);
+        org.mockito.Mockito.reset(supplies, supplyMovements, finishedGoods, finishedMovements, variations,
+                characteristicCategories, characteristicValues);
         when(supplies.save(any(SecondarySupply.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(finishedGoods.save(any(FinishedGoodsStock.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(supplyMovements.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(finishedMovements.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(characteristicCategories.save(any(SupplyCharacteristicCategory.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(characteristicValues.save(any(SupplyCharacteristicValue.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
     void createsAndListsSupplies() {
-        SupplyView created = useCase.createSupply("BOX", "Box", "unit", null, null);
+        SupplyView created = useCase.createSupply("BOX", "Box", "unit", null, null, null);
         assertThat(created.quantity()).isEqualByComparingTo("0");
         assertThat(created.minimumQuantity()).isEqualByComparingTo("0");
 
@@ -57,6 +69,53 @@ class InventoryManagementUseCaseTest {
         when(supplies.findAllByOrderByNameAsc()).thenReturn(List.of(supply));
 
         assertThat(useCase.listSupplies()).containsExactly(SupplyView.from(supply));
+    }
+
+    @Test
+    void managesSupplyCharacteristicsAndAssociatesAValueWithSupply() {
+        SupplyCharacteristicCategory category = new SupplyCharacteristicCategory("Cor");
+        when(characteristicCategories.findByNameIgnoreCase("Cor")).thenReturn(Optional.empty());
+        useCase.createSupplyCharacteristicCategory("Cor");
+        when(characteristicCategories.findAllByOrderByNameAsc()).thenReturn(List.of(category));
+
+        assertThat(useCase.listSupplyCharacteristicCategories()).hasSize(1);
+        when(characteristicCategories.findById(any())).thenReturn(Optional.of(category));
+        when(characteristicValues.findByCategory_IdAndValueIgnoreCase(any(), org.mockito.ArgumentMatchers.eq("Verde")))
+                .thenReturn(Optional.empty());
+        useCase.addSupplyCharacteristicValue(UUID.randomUUID(), "Verde");
+
+        UUID valueId = UUID.randomUUID();
+        SupplyCharacteristicValue characteristicValue = new SupplyCharacteristicValue(category, "Verde");
+        when(characteristicValues.findById(valueId)).thenReturn(Optional.of(characteristicValue));
+        SupplyView supply = useCase.createSupply("BOX", "Box", "un", null, null, valueId);
+        assertThat(supply.characteristicCategory()).isEqualTo("Cor");
+        assertThat(supply.characteristicValue()).isEqualTo("Verde");
+    }
+
+    @Test
+    void rejectsDuplicateCharacteristicsAndMissingReferences() {
+        SupplyCharacteristicCategory category = new SupplyCharacteristicCategory("Cor");
+        when(characteristicCategories.findByNameIgnoreCase("Cor")).thenReturn(Optional.of(category));
+        assertThatThrownBy(() -> useCase.createSupplyCharacteristicCategory("Cor"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Já existe uma categoria com esse nome.");
+
+        UUID categoryId = UUID.randomUUID();
+        when(characteristicCategories.findById(categoryId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> useCase.addSupplyCharacteristicValue(categoryId, "Verde"))
+                .isInstanceOf(EntityNotFoundException.class);
+
+        when(characteristicCategories.findById(categoryId)).thenReturn(Optional.of(category));
+        when(characteristicValues.findByCategory_IdAndValueIgnoreCase(categoryId, "Verde"))
+                .thenReturn(Optional.of(new SupplyCharacteristicValue(category, "Verde")));
+        assertThatThrownBy(() -> useCase.addSupplyCharacteristicValue(categoryId, "Verde"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Esse valor já existe nessa categoria.");
+
+        UUID valueId = UUID.randomUUID();
+        when(characteristicValues.findById(valueId)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> useCase.createSupply("BOX", "Box", "un", null, null, valueId))
+                .isInstanceOf(EntityNotFoundException.class);
     }
 
     @Test
