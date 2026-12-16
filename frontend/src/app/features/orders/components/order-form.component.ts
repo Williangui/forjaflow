@@ -17,11 +17,14 @@ export interface OrderFormValue {
   source: string;
   externalOrderId: string;
   customerName: string;
+  marketplaceFee: number;
+  shippingFee: number;
+}
+
+interface OrderItemFormValue {
   variationId: string;
   quantity: number;
   unitPrice: number;
-  marketplaceFee: number;
-  shippingFee: number;
 }
 
 export interface CreateOrderRequest {
@@ -53,30 +56,44 @@ export interface CreateOrderRequest {
             <option [value]="channel.id">{{ channel.displayName }}</option>
           }
         </select></label>
-        <label>Variação<select [formField]="orderForm.variationId">
-          <option value="">Selecione</option>
-          @for (variation of variations(); track variation.id) {
-            <option [value]="variation.id">{{ variation.sku }} — {{ variation.name }}</option>
-          }
-        </select>
-          @if (orderForm.variationId().touched() && orderForm.variationId().invalid()) {
-            <small class="field-error">Selecione uma variação.</small>
-          }
-        </label>
         <label>ID externo<input [formField]="orderForm.externalOrderId"></label>
         <label>Cliente<input [formField]="orderForm.customerName"></label>
-        <label>Quantidade<input type="number" [formField]="orderForm.quantity">
-          @if (orderForm.quantity().touched() && orderForm.quantity().invalid()) {
-            <small class="field-error">Informe uma quantidade maior que zero.</small>
-          }
-        </label>
-        <label>Preço unitário (R$)<input type="number" step="0.01" [formField]="orderForm.unitPrice">
-          @if (orderForm.unitPrice().touched() && orderForm.unitPrice().invalid()) {
-            <small class="field-error">O preço não pode ser negativo.</small>
-          }
-        </label>
         <label>Taxa (R$)<input type="number" step="0.01" [formField]="orderForm.marketplaceFee"></label>
         <label>Frete (R$)<input type="number" step="0.01" [formField]="orderForm.shippingFee"></label>
+        <div class="order-items">
+          <div class="order-items-heading"><strong>Itens do pedido</strong>
+            <button class="secondary-button" type="button" (click)="addItem()">+ Adicionar item</button></div>
+          @for (item of items(); track $index; let index = $index) {
+            <div class="order-line">
+              <label>Variação<select [value]="item.variationId" (change)="setVariation(index, $event)">
+                <option value="">Selecione</option>
+                @for (variation of variations(); track variation.id) {
+                  <option [value]="variation.id">{{ variation.sku }} — {{ variation.name }}</option>
+                }
+              </select>
+                @if (lineErrors() && !item.variationId) {
+                  <small class="field-error">Selecione uma variação.</small>
+                }
+              </label>
+              <label>Quantidade<input type="number" min="1" [value]="item.quantity"
+                (input)="setNumber(index, 'quantity', $event)">
+                @if (lineErrors() && item.quantity < 1) {
+                  <small class="field-error">Informe uma quantidade maior que zero.</small>
+                }
+              </label>
+              <label>Preço unitário (R$)<input type="number" min="0" step="0.01" [value]="item.unitPrice"
+                (input)="setNumber(index, 'unitPrice', $event)">
+                @if (lineErrors() && item.unitPrice < 0) {
+                  <small class="field-error">O preço não pode ser negativo.</small>
+                }
+              </label>
+              @if (items().length > 1) {
+                <button class="secondary-button remove-order-item" type="button"
+                  (click)="removeItem(index)" aria-label="Remover item">Remover</button>
+              }
+            </div>
+          }
+        </div>
         <button class="primary-button" type="submit">+ Registrar pedido</button>
       </form>
     </section>
@@ -91,27 +108,51 @@ export class OrderFormComponent {
     source: 'MANUAL',
     externalOrderId: '',
     customerName: '',
-    variationId: '',
-    quantity: 1,
-    unitPrice: 0,
     marketplaceFee: 0,
     shippingFee: 0,
   });
+  readonly items = signal<OrderItemFormValue[]>([this.newItem()]);
+  readonly lineErrors = signal(false);
   readonly orderForm = form(this.model, (path) => {
     required(path.source);
-    required(path.variationId, { message: 'Selecione uma variação.' });
     maxLength(path.externalOrderId, 160);
     maxLength(path.customerName, 200);
-    min(path.quantity, 1, { message: 'A quantidade deve ser maior que zero.' });
-    min(path.unitPrice, 0, { message: 'O preço não pode ser negativo.' });
     min(path.marketplaceFee, 0);
     min(path.shippingFee, 0);
   });
+
+  addItem(): void {
+    this.items.update((items) => [...items, this.newItem()]);
+  }
+
+  removeItem(index: number): void {
+    this.items.update((items) => items.length > 1 ? items.filter((_, itemIndex) => itemIndex !== index) : items);
+  }
+
+  setVariation(index: number, event: Event): void {
+    const variationId = (event.target as HTMLSelectElement).value;
+    this.items.update((items) => items.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, variationId } : item));
+  }
+
+  setNumber(index: number, field: 'quantity' | 'unitPrice', event: Event): void {
+    const parsedValue = Number((event.target as HTMLInputElement).value);
+    const value = Number.isFinite(parsedValue) ? parsedValue : 0;
+    this.items.update((items) => items.map((item, itemIndex) =>
+      itemIndex === index ? { ...item, [field]: value } : item));
+  }
 
   submitForm(event: SubmitEvent): void {
     event.preventDefault();
     void submit(this.orderForm, {
       action: async () => {
+        const items = this.items();
+        const hasInvalidItem = items.length === 0 || items.some((item) =>
+          !item.variationId || !Number.isFinite(item.quantity) || item.quantity < 1 ||
+          !Number.isFinite(item.unitPrice) || item.unitPrice < 0);
+        this.lineErrors.set(hasInvalidItem);
+        if (hasInvalidItem) return undefined;
+
         const value = this.model();
         this.submitted.emit({
           channelId: value.channelId || null,
@@ -120,11 +161,15 @@ export class OrderFormComponent {
           customerName: value.customerName.trim() || null,
           marketplaceFee: value.marketplaceFee,
           shippingFee: value.shippingFee,
-          items: [{ variationId: value.variationId, quantity: value.quantity, unitPrice: value.unitPrice }],
+          items: items.map(({ variationId, quantity, unitPrice }) => ({ variationId, quantity, unitPrice })),
         });
         this.model.update((current) => ({ ...current, externalOrderId: '', customerName: '' }));
         return undefined;
       },
     });
+  }
+
+  private newItem(): OrderItemFormValue {
+    return { variationId: '', quantity: 1, unitPrice: 0 };
   }
 }
