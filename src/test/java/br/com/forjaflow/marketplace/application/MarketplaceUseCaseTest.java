@@ -9,8 +9,11 @@ import br.com.forjaflow.marketplace.application.port.outbound.WebhookEventPort;
 import br.com.forjaflow.marketplace.domain.MarketplaceOrder;
 import br.com.forjaflow.marketplace.domain.MarketplaceOrderSource;
 import br.com.forjaflow.marketplace.domain.MarketplaceOrderStatus;
+import br.com.forjaflow.marketplace.domain.MarketplaceOrderItem;
 import br.com.forjaflow.marketplace.domain.SalesChannel;
 import br.com.forjaflow.marketplace.domain.WebhookEvent;
+import br.com.forjaflow.production.application.port.outbound.ProductionOrderPort;
+import br.com.forjaflow.production.domain.ProductionOrder;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class MarketplaceUseCaseTest {
@@ -31,13 +35,16 @@ class MarketplaceUseCaseTest {
     private final MarketplaceOrderPort orders = mock(MarketplaceOrderPort.class);
     private final ProductVariationPort variations = mock(ProductVariationPort.class);
     private final WebhookEventPort webhooks = mock(WebhookEventPort.class);
-    private final MarketplaceUseCase useCase = new MarketplaceUseCase(channels, orders, variations, webhooks);
+    private final ProductionOrderPort productionOrders = mock(ProductionOrderPort.class);
+    private final MarketplaceUseCase useCase = new MarketplaceUseCase(channels, orders, variations, webhooks,
+            productionOrders);
 
     @BeforeEach
     void setUp() {
         when(channels.save(any(SalesChannel.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(orders.save(any(MarketplaceOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(webhooks.save(any(WebhookEvent.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productionOrders.save(any(ProductionOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -104,5 +111,30 @@ class MarketplaceUseCaseTest {
         UUID orderId = UUID.randomUUID();
         assertThatThrownBy(() -> useCase.changeOrderStatus(orderId, MarketplaceOrderStatus.APPROVED))
                 .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void approvingOrderCreatesProductionQueueEntries() {
+        UUID orderId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        UUID variationId = UUID.randomUUID();
+        MarketplaceOrder order = mock(MarketplaceOrder.class);
+        MarketplaceOrderItem item = mock(MarketplaceOrderItem.class);
+        ProductVariation variation = mock(ProductVariation.class);
+
+        when(order.getId()).thenReturn(orderId);
+        when(order.getItems()).thenReturn(List.of(item));
+        when(order.getNotes()).thenReturn("notes");
+        when(item.getId()).thenReturn(itemId);
+        when(item.getVariation()).thenReturn(variation);
+        when(item.getQuantity()).thenReturn(2);
+        when(variation.getId()).thenReturn(variationId);
+        when(variation.getEstimatedPrintMinutes()).thenReturn(30);
+        when(orders.findById(orderId)).thenReturn(Optional.of(order));
+        when(productionOrders.findByOrderItemId(itemId)).thenReturn(Optional.empty());
+
+        useCase.changeOrderStatus(orderId, MarketplaceOrderStatus.APPROVED);
+
+        verify(productionOrders).save(any(ProductionOrder.class));
     }
 }

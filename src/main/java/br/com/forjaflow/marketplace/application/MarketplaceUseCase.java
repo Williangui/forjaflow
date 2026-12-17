@@ -10,6 +10,9 @@ import br.com.forjaflow.marketplace.application.dto.ChannelView;
 import br.com.forjaflow.marketplace.application.dto.OrderLine;
 import br.com.forjaflow.marketplace.application.dto.OrderView;
 import br.com.forjaflow.marketplace.application.dto.WebhookView;
+import br.com.forjaflow.marketplace.domain.MarketplaceOrderItem;
+import br.com.forjaflow.production.application.port.outbound.ProductionOrderPort;
+import br.com.forjaflow.production.domain.ProductionOrder;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,7 @@ public class MarketplaceUseCase {
     private final MarketplaceOrderPort orders;
     private final ProductVariationPort variations;
     private final WebhookEventPort webhooks;
+    private final ProductionOrderPort productionOrders;
 
     public ChannelView createChannel(String name, String displayName, BigDecimal commission, BigDecimal fixedFee,
                                      BigDecimal freeShipping) {
@@ -72,7 +76,29 @@ public class MarketplaceUseCase {
                 .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
                         ErrorMessages.MARKETPLACE_ORDER_NOT_FOUND, id)));
         order.transitionTo(next);
+        if (next == MarketplaceOrderStatus.APPROVED) {
+            createProductionOrders(order);
+        }
         return OrderView.from(order);
+    }
+
+    private void createProductionOrders(MarketplaceOrder order) {
+        List<MarketplaceOrderItem> items = order.getItems();
+        for (int index = 0; index < items.size(); index++) {
+            MarketplaceOrderItem item = items.get(index);
+            if (item.getId() == null || productionOrders.findByOrderItemId(item.getId()).isPresent()) {
+                continue;
+            }
+            var variation = item.getVariation();
+            String orderNumber = productionOrderNumber(order.getId(), index + 1);
+            productionOrders.save(new ProductionOrder(orderNumber, item, variation, item.getQuantity(),
+                    order.getShippingDeadline(), variation.getEstimatedPrintMinutes(), order.getNotes()));
+        }
+    }
+
+    private static String productionOrderNumber(UUID orderId, int itemNumber) {
+        String id = orderId == null ? UUID.randomUUID().toString() : orderId.toString();
+        return "MAN-" + id.replace("-", "").substring(0, 20) + "-" + itemNumber;
     }
 
     public WebhookView receiveWebhook(UUID channelId, String eventId, String eventType, String payload) {
