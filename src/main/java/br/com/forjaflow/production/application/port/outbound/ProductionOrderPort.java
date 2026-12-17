@@ -17,4 +17,6 @@ public interface ProductionOrderPort extends CrudRepositoryPort<ProductionOrder,
     long countOrderItemsInStatuses(UUID orderId, Collection<ProductionStatus> statuses);
 
     Optional<ProductionOrder> findByOrderItemId(UUID orderItemId);
+
+    void delete(ProductionOrder productionOrder);
 }

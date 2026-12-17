@@ -1,4 +1,4 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, effect, input, output, signal } from '@angular/core';
 import { FormField, form, maxLength, min, required, submit } from '@angular/forms/signals';
 
 export interface VariationOption {
@@ -32,6 +32,23 @@ export interface CreateOrderRequest {
   source: string;
   externalOrderId: string | null;
   customerName: string | null;
+  customerReference: string | null;
+  shippingDeadline: string | null;
+  notes: string | null;
+  marketplaceFee: number;
+  shippingFee: number;
+  items: Array<{ variationId: string; quantity: number; unitPrice: number }>;
+}
+
+export interface EditOrderValue {
+  id: string;
+  channelId: string | null;
+  source: string;
+  externalOrderId: string | null;
+  customerName: string | null;
+  customerReference: string | null;
+  shippingDeadline: string | null;
+  notes: string | null;
   marketplaceFee: number;
   shippingFee: number;
   items: Array<{ variationId: string; quantity: number; unitPrice: number }>;
@@ -43,8 +60,14 @@ export interface CreateOrderRequest {
   imports: [FormField],
   template: `
     <section class="panel create-panel">
-      <div class="panel-heading"><div><h2>Registrar pedido</h2>
-        <p>Associe o pedido a uma variação cadastrada.</p></div></div>
+      <div class="panel-heading"><div><h2>{{ editing() ? 'Editar pedido' : 'Registrar pedido' }}</h2>
+        <p>{{ editing()
+          ? 'Edite os dados e aprove novamente para reenviar os itens à produção.'
+          : 'Associe o pedido a uma variação cadastrada.' }}</p></div>
+        @if (editing()) {
+          <button class="secondary-button" type="button" (click)="cancel.emit()">Cancelar edição</button>
+        }
+      </div>
       <form class="inline-form order-form" novalidate (submit)="submitForm($event)">
         <label>Origem<select [formField]="orderForm.source">
           <option value="MANUAL">Manual</option><option value="MERCADO_LIVRE">Mercado Livre</option>
@@ -94,7 +117,7 @@ export interface CreateOrderRequest {
             </div>
           }
         </div>
-        <button class="primary-button" type="submit">+ Registrar pedido</button>
+        <button class="primary-button" type="submit">{{ editing() ? 'Salvar alterações' : '+ Registrar pedido' }}</button>
       </form>
     </section>
   `,
@@ -102,7 +125,9 @@ export interface CreateOrderRequest {
 export class OrderFormComponent {
   readonly variations = input<VariationOption[]>([]);
   readonly channels = input<ChannelOption[]>([]);
+  readonly editing = input<EditOrderValue | null>(null);
   readonly submitted = output<CreateOrderRequest>();
+  readonly cancel = output<void>();
   readonly model = signal<OrderFormValue>({
     channelId: '',
     source: 'MANUAL',
@@ -120,6 +145,33 @@ export class OrderFormComponent {
     min(path.marketplaceFee, 0);
     min(path.shippingFee, 0);
   });
+
+  constructor() {
+    effect(() => {
+      const editing = this.editing();
+      if (!editing) {
+        this.model.set({
+          channelId: '',
+          source: 'MANUAL',
+          externalOrderId: '',
+          customerName: '',
+          marketplaceFee: 0,
+          shippingFee: 0,
+        });
+        this.items.set([this.newItem()]);
+        return;
+      }
+      this.model.set({
+        channelId: editing.channelId ?? '',
+        source: editing.source,
+        externalOrderId: editing.externalOrderId ?? '',
+        customerName: editing.customerName ?? '',
+        marketplaceFee: editing.marketplaceFee,
+        shippingFee: editing.shippingFee,
+      });
+      this.items.set(editing.items.map((item) => ({ ...item })));
+    });
+  }
 
   addItem(): void {
     this.items.update((items) => [...items, this.newItem()]);
@@ -159,6 +211,9 @@ export class OrderFormComponent {
           source: value.source,
           externalOrderId: value.externalOrderId.trim() || null,
           customerName: value.customerName.trim() || null,
+          customerReference: this.editing()?.customerReference ?? null,
+          shippingDeadline: this.editing()?.shippingDeadline ?? null,
+          notes: this.editing()?.notes ?? null,
           marketplaceFee: value.marketplaceFee,
           shippingFee: value.shippingFee,
           items: items.map(({ variationId, quantity, unitPrice }) => ({ variationId, quantity, unitPrice })),

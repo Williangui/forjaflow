@@ -4,6 +4,7 @@ import br.com.forjaflow.shared.i18n.ErrorMessages;
 import br.com.forjaflow.shared.i18n.ValidationFieldLabels;
 import br.com.forjaflow.shared.persistence.AuditedEntity;
 import br.com.forjaflow.catalog.domain.ProductVariation;
+import br.com.forjaflow.marketplace.domain.MarketplaceOrderStatus;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -90,6 +91,31 @@ public class MarketplaceOrder extends AuditedEntity {
         recalculateNet();
     }
 
+    public void updateDetails(SalesChannel channel, String externalOrderId, MarketplaceOrderSource source,
+                              String customerName, String customerReference, Instant shippingDeadline, String notes) {
+        this.channel = channel;
+        this.externalOrderId = externalOrderId;
+        this.source = java.util.Objects.requireNonNull(source, ErrorMessages.ORDER_SOURCE_REQUIRED);
+        this.customerName = customerName;
+        this.customerReference = customerReference;
+        this.shippingDeadline = shippingDeadline;
+        this.notes = notes;
+    }
+
+    public void prepareForEditing() {
+        if (status != MarketplaceOrderStatus.RECEIVED && status != MarketplaceOrderStatus.APPROVED) {
+            throw new IllegalArgumentException(ErrorMessages.format(
+                    ErrorMessages.ORDER_STATUS_TRANSITION_INVALID, status, MarketplaceOrderStatus.RECEIVED));
+        }
+        status = MarketplaceOrderStatus.RECEIVED;
+    }
+
+    public void clearItems() {
+        items.clear();
+        grossAmount = BigDecimal.ZERO;
+        recalculateNet();
+    }
+
     public void transitionTo(MarketplaceOrderStatus next) {
         boolean valid = switch (status) {
             case RECEIVED -> next == MarketplaceOrderStatus.APPROVED || next == MarketplaceOrderStatus.CANCELLED;
@@ -106,6 +132,10 @@ public class MarketplaceOrder extends AuditedEntity {
 
     private void recalculateNet() {
         netAmount = grossAmount.subtract(marketplaceFee).subtract(shippingFee).max(BigDecimal.ZERO);
+    }
+
+    public SalesChannel getChannel() {
+        return channel;
     }
 
     private static BigDecimal nonNegative(BigDecimal value, String field) {

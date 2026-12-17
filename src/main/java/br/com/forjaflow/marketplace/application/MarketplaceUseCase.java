@@ -82,6 +82,36 @@ public class MarketplaceUseCase {
         return OrderView.from(order);
     }
 
+    public OrderView updateOrder(UUID id, UUID channelId, String externalId, MarketplaceOrderSource source,
+                                 String customerName, String customerReference, Instant deadline, String notes,
+                                 BigDecimal marketplaceFee, BigDecimal shippingFee, List<OrderLine> lines) {
+        MarketplaceOrder order = orders.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
+                        ErrorMessages.MARKETPLACE_ORDER_NOT_FOUND, id)));
+        order.prepareForEditing();
+
+        for (MarketplaceOrderItem item : order.getItems()) {
+            if (item.getId() != null) {
+                productionOrders.findByOrderItemId(item.getId())
+                        .ifPresent(productionOrders::delete);
+            }
+        }
+
+        SalesChannel channel = channelId == null ? null : channels.findById(channelId)
+                .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
+                        ErrorMessages.SALES_CHANNEL_NOT_FOUND, channelId)));
+        order.updateDetails(channel, externalId, source, customerName, customerReference, deadline, notes);
+        order.clearItems();
+        for (OrderLine line : lines) {
+            var variation = variations.findById(line.variationId())
+                    .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
+                            ErrorMessages.PRODUCT_VARIATION_NOT_FOUND, line.variationId())));
+            order.addItem(variation, line.quantity(), line.unitPrice());
+        }
+        order.setFees(defaultAmount(marketplaceFee), defaultAmount(shippingFee));
+        return OrderView.from(orders.save(order));
+    }
+
     private void createProductionOrders(MarketplaceOrder order) {
         List<MarketplaceOrderItem> items = order.getItems();
         for (int index = 0; index < items.size(); index++) {

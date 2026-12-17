@@ -4,7 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { ErpApiService } from '../../../core/data-access/erp-api.service';
 import { PageHeaderComponent } from '../../../shared/ui/page-header/page-header.component';
 import {
-  ChannelOption, CreateOrderRequest, OrderFormComponent, VariationOption,
+  ChannelOption, CreateOrderRequest, EditOrderValue, OrderFormComponent, VariationOption,
 } from '../components/order-form.component';
 
 interface ProductOption {
@@ -13,6 +13,7 @@ interface ProductOption {
 
 interface OrderItem {
   id: string;
+  variationId: string;
   quantity: number;
   unitPrice: number;
   lineTotal: number;
@@ -20,13 +21,18 @@ interface OrderItem {
 
 interface OrderRecord {
   id: string;
+  channelId: string | null;
   externalOrderId: string | null;
   source: string;
   status: string;
   customerName: string | null;
+  customerReference: string | null;
+  marketplaceFee: number;
+  shippingFee: number;
   grossAmount: number;
   netAmount: number;
   shippingDeadline: string | null;
+  notes: string | null;
   items: OrderItem[];
 }
 
@@ -53,7 +59,8 @@ const statusNames: Record<string, string> = {
       <app-page-header title="Pedidos" description="Registre pedidos e acompanhe o fluxo até o envio." />
       @if (notice()) { <div class="alert success-message" role="status">{{ notice() }}</div> }
       @if (error()) { <div class="alert error-message" role="alert">{{ error() }}</div> }
-      <app-order-form [variations]="variations()" [channels]="channels()" (submitted)="create($event)" />
+      <app-order-form [variations]="variations()" [channels]="channels()" [editing]="editingOrder()"
+        (submitted)="save($event)" (cancel)="cancelEdit()" />
       <section class="panel records-panel">
         <div class="panel-heading"><div><h2>Pedidos registrados</h2>
           <p>{{ orders().length }} pedidos</p></div>
@@ -83,6 +90,9 @@ const statusNames: Record<string, string> = {
                         {{ statusName(status) }}
                       </button>
                     }
+                    @if (canEdit(order.status)) {
+                      <button class="secondary-button" type="button" (click)="edit(order)">Editar pedido</button>
+                    }
                   </div>
                 }
               </article>
@@ -110,17 +120,60 @@ export class OrdersPageComponent {
   readonly loadError = computed(() => this.#orders.error() ? 'Verifique a conexão com a API.' : '');
   readonly notice = signal('');
   readonly error = signal('');
+  readonly editingOrder = signal<EditOrderValue | null>(null);
 
-  create(value: CreateOrderRequest): void {
+  save(value: CreateOrderRequest): void {
     this.notice.set('');
     this.error.set('');
-    this.#api.create('orders', value).subscribe({
-      next: () => {
-        this.notice.set('Pedido registrado com sucesso.');
-        this.reload();
-      },
-      error: (error: HttpErrorResponse) => this.error.set(apiError(error)),
+    const editing = this.editingOrder();
+    if (editing) {
+      this.#api.update(`orders/${editing.id}`, value).subscribe({
+        next: () => {
+          this.editingOrder.set(null);
+          this.notice.set('Pedido alterado. Aprove novamente para enviar à produção.');
+          this.reload();
+        },
+        error: (error: HttpErrorResponse) => this.error.set(apiError(error)),
+      });
+    } else {
+      this.#api.create('orders', value).subscribe({
+        next: () => {
+          this.notice.set('Pedido registrado com sucesso.');
+          this.reload();
+        },
+        error: (error: HttpErrorResponse) => this.error.set(apiError(error)),
+      });
+    }
+  }
+
+  edit(order: OrderRecord): void {
+    this.notice.set('');
+    this.error.set('');
+    this.editingOrder.set({
+      id: order.id,
+      channelId: order.channelId,
+      source: order.source,
+      externalOrderId: order.externalOrderId,
+      customerName: order.customerName,
+      customerReference: order.customerReference,
+      shippingDeadline: order.shippingDeadline,
+      notes: order.notes,
+      marketplaceFee: order.marketplaceFee,
+      shippingFee: order.shippingFee,
+      items: order.items.map((item) => ({
+        variationId: item.variationId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
     });
+  }
+
+  cancelEdit(): void {
+    this.editingOrder.set(null);
+  }
+
+  canEdit(status: string): boolean {
+    return status === 'RECEIVED' || status === 'APPROVED';
   }
 
   changeStatus(order: OrderRecord, status: string): void {

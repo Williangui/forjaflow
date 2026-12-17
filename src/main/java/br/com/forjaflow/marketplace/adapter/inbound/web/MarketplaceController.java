@@ -68,6 +68,16 @@ public class MarketplaceController {
         return marketplace.changeOrderStatus(id, request.status());
     }
 
+    @PutMapping("/orders/{id}")
+    public OrderView updateOrder(@PathVariable UUID id, @Valid @RequestBody OrderRequest request) {
+        List<OrderLine> lines = request.items().stream()
+                .map(item -> new OrderLine(item.variationId(), item.quantity(), item.unitPrice()))
+                .toList();
+        return marketplace.updateOrder(id, request.channelId(), request.externalOrderId(), request.source(),
+                request.customerName(), request.customerReference(), request.shippingDeadline(), request.notes(),
+                request.marketplaceFee(), request.shippingFee(), lines);
+    }
+
     @PostMapping("/channels/{channelId}/webhooks")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public WebhookView receiveWebhook(@PathVariable UUID channelId, @Valid @RequestBody WebhookRequest request) {
