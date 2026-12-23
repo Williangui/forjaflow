@@ -40,6 +40,8 @@ public class MarketplaceOrder extends AuditedEntity {
     private MarketplaceOrderStatus status = MarketplaceOrderStatus.RECEIVED;
     @Column(name = "customer_name", length = 200)
     private String customerName;
+    @Column(name = "customer_phone", length = 40)
+    private String customerPhone;
     @Column(name = "customer_reference", length = 200)
     private String customerReference;
     @Column(name = "gross_amount", nullable = false, precision = 14, scale = 2)
@@ -65,10 +67,17 @@ public class MarketplaceOrder extends AuditedEntity {
 
     public MarketplaceOrder(SalesChannel channel, String externalOrderId, MarketplaceOrderSource source,
                             String customerName, String customerReference, Instant shippingDeadline, String notes) {
+        this(channel, externalOrderId, source, customerName, null, customerReference, shippingDeadline, notes);
+    }
+
+    public MarketplaceOrder(SalesChannel channel, String externalOrderId, MarketplaceOrderSource source,
+                            String customerName, String customerPhone, String customerReference,
+                            Instant shippingDeadline, String notes) {
         this.channel = channel;
         this.externalOrderId = externalOrderId;
         this.source = java.util.Objects.requireNonNull(source, ErrorMessages.ORDER_SOURCE_REQUIRED);
         this.customerName = customerName;
+        this.customerPhone = customerPhone;
         this.customerReference = customerReference;
         this.shippingDeadline = shippingDeadline;
         this.notes = notes;
@@ -93,10 +102,18 @@ public class MarketplaceOrder extends AuditedEntity {
 
     public void updateDetails(SalesChannel channel, String externalOrderId, MarketplaceOrderSource source,
                               String customerName, String customerReference, Instant shippingDeadline, String notes) {
+        updateDetails(channel, externalOrderId, source, customerName, customerPhone, customerReference,
+                shippingDeadline, notes);
+    }
+
+    public void updateDetails(SalesChannel channel, String externalOrderId, MarketplaceOrderSource source,
+                              String customerName, String customerPhone, String customerReference,
+                              Instant shippingDeadline, String notes) {
         this.channel = channel;
         this.externalOrderId = externalOrderId;
         this.source = java.util.Objects.requireNonNull(source, ErrorMessages.ORDER_SOURCE_REQUIRED);
         this.customerName = customerName;
+        this.customerPhone = customerPhone;
         this.customerReference = customerReference;
         this.shippingDeadline = shippingDeadline;
         this.notes = notes;

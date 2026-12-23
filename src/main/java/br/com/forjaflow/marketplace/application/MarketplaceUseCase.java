@@ -48,11 +48,19 @@ public class MarketplaceUseCase {
     public OrderView createOrder(UUID channelId, String externalId, MarketplaceOrderSource source,
                                  String customerName, String customerReference, Instant deadline, String notes,
                                  BigDecimal marketplaceFee, BigDecimal shippingFee, List<OrderLine> lines) {
+        return createOrder(channelId, externalId, source, customerName, null, customerReference, deadline, notes,
+                marketplaceFee, shippingFee, lines);
+    }
+
+    public OrderView createOrder(UUID channelId, String externalId, MarketplaceOrderSource source,
+                                 String customerName, String customerPhone, String customerReference,
+                                 Instant deadline, String notes, BigDecimal marketplaceFee,
+                                 BigDecimal shippingFee, List<OrderLine> lines) {
         SalesChannel channel = channelId == null ? null : channels.findById(channelId)
                 .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
                         ErrorMessages.SALES_CHANNEL_NOT_FOUND, channelId)));
         MarketplaceOrder order = new MarketplaceOrder(
-                channel, externalId, source, customerName, customerReference, deadline, notes);
+                channel, externalId, source, customerName, customerPhone, customerReference, deadline, notes);
         for (OrderLine line : lines) {
             var variation = variations.findById(line.variationId())
                     .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
@@ -85,6 +93,14 @@ public class MarketplaceUseCase {
     public OrderView updateOrder(UUID id, UUID channelId, String externalId, MarketplaceOrderSource source,
                                  String customerName, String customerReference, Instant deadline, String notes,
                                  BigDecimal marketplaceFee, BigDecimal shippingFee, List<OrderLine> lines) {
+        return updateOrder(id, channelId, externalId, source, customerName, null, customerReference,
+                deadline, notes, marketplaceFee, shippingFee, lines);
+    }
+
+    public OrderView updateOrder(UUID id, UUID channelId, String externalId, MarketplaceOrderSource source,
+                                 String customerName, String customerPhone, String customerReference,
+                                 Instant deadline, String notes, BigDecimal marketplaceFee,
+                                 BigDecimal shippingFee, List<OrderLine> lines) {
         MarketplaceOrder order = orders.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
                         ErrorMessages.MARKETPLACE_ORDER_NOT_FOUND, id)));
@@ -100,7 +116,8 @@ public class MarketplaceUseCase {
         SalesChannel channel = channelId == null ? null : channels.findById(channelId)
                 .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
                         ErrorMessages.SALES_CHANNEL_NOT_FOUND, channelId)));
-        order.updateDetails(channel, externalId, source, customerName, customerReference, deadline, notes);
+        order.updateDetails(channel, externalId, source, customerName, customerPhone, customerReference,
+                deadline, notes);
         order.clearItems();
         for (OrderLine line : lines) {
             var variation = variations.findById(line.variationId())

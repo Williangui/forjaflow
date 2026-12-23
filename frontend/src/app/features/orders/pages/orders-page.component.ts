@@ -26,6 +26,7 @@ interface OrderRecord {
   source: string;
   status: string;
   customerName: string | null;
+  customerPhone: string | null;
   customerReference: string | null;
   marketplaceFee: number;
   shippingFee: number;
@@ -77,7 +78,7 @@ const statusNames: Record<string, string> = {
               <article class="order-card">
                 <div class="order-card-heading">
                   <div><strong>{{ order.externalOrderId || 'Pedido manual' }}</strong>
-                    <small>{{ order.customerName || order.source }}</small></div>
+                    <small>{{ order.customerName || order.source }}{{ order.customerPhone ? ' · ' + order.customerPhone : '' }}</small></div>
                   <span class="record-status">{{ statusName(order.status) }}</span>
                 </div>
                 <div class="order-meta"><span>{{ order.items.length }} item(ns)</span>
@@ -155,6 +156,7 @@ export class OrdersPageComponent {
       source: order.source,
       externalOrderId: order.externalOrderId,
       customerName: order.customerName,
+      customerPhone: order.customerPhone,
       customerReference: order.customerReference,
       shippingDeadline: order.shippingDeadline,
       notes: order.notes,

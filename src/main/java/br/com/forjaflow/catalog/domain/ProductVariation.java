@@ -18,7 +18,7 @@ import lombok.Getter;
 
 @Entity
 @Table(name = "product_variations", uniqueConstraints = @UniqueConstraint(
-        name = "uk_product_variations_sku", columnNames = "sku"))
+        name = "uk_product_variations_company_sku", columnNames = {"company_id", "sku"}))
 @Getter
 public class ProductVariation extends AuditedEntity {
     @Getter(AccessLevel.NONE)
@@ -62,6 +62,10 @@ public class ProductVariation extends AuditedEntity {
 
     public java.util.UUID getProductId() {
         return product.getId();
+    }
+
+    public CatalogSegment getSegment() {
+        return product.getSegment();
     }
 
     public Set<VariationFilament> getFilaments() {

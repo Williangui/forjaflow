@@ -21,7 +21,7 @@ public class ProductController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse create(@Valid @RequestBody ProductRequest request) {
-        return ProductResponse.from(products.create(request.sku(), request.name()));
+        return ProductResponse.from(products.create(request.name(), request.segment()));
     }
 
     @GetMapping
@@ -36,13 +36,13 @@ public class ProductController {
 
     @PutMapping("/{id}")
     public ProductResponse update(@PathVariable UUID id, @Valid @RequestBody ProductRequest request) {
-        return ProductResponse.from(products.update(id, request.sku(), request.name()));
+        return ProductResponse.from(products.update(id, request.name()));
     }
 
     @PostMapping("/{id}/variations")
     @ResponseStatus(HttpStatus.CREATED)
     public ProductResponse addVariation(@PathVariable UUID id, @Valid @RequestBody VariationRequest request) {
-        return ProductResponse.from(products.addVariation(id, request.sku(), request.name()));
+        return ProductResponse.from(products.addVariation(id, request.name()));
     }
 
     @PutMapping("/variations/{variationId}/slicing")

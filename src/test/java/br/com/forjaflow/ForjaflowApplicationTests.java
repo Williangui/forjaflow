@@ -113,6 +113,7 @@ class ForjaflowApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.displayName").value("admin"))
                 .andReturn();
         String token = new ObjectMapper().readTree(login.getResponse().getContentAsString())
                 .get("accessToken").asText();

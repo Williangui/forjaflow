@@ -10,7 +10,8 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 
 @Entity
-@Table(name = "products", uniqueConstraints = @UniqueConstraint(name = "uk_products_sku", columnNames = "sku"))
+@Table(name = "products", uniqueConstraints = @UniqueConstraint(
+        name = "uk_products_company_sku", columnNames = {"company_id", "sku"}))
 @Getter
 public class Product extends AuditedEntity {
     @Column(nullable = false, length = 80)
@@ -18,6 +19,10 @@ public class Product extends AuditedEntity {
 
     @Column(nullable = false, length = 200)
     private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 24)
+    private CatalogSegment segment = CatalogSegment.IMPRESSAO_3D;
 
     @Column(nullable = false)
     private boolean active = true;
@@ -29,12 +34,21 @@ public class Product extends AuditedEntity {
     }
 
     public Product(String sku, String name) {
+        this(sku, name, CatalogSegment.IMPRESSAO_3D);
+    }
+
+    public Product(String sku, String name, CatalogSegment segment) {
         this.sku = requireText(sku, ValidationFieldLabels.SKU);
         this.name = requireText(name, ValidationFieldLabels.PRODUCT_NAME);
+        this.segment = java.util.Objects.requireNonNull(segment);
     }
 
     public void update(String sku, String name) {
         this.sku = requireText(sku, ValidationFieldLabels.SKU);
+        this.name = requireText(name, ValidationFieldLabels.PRODUCT_NAME);
+    }
+
+    public void updateName(String name) {
         this.name = requireText(name, ValidationFieldLabels.PRODUCT_NAME);
     }
 

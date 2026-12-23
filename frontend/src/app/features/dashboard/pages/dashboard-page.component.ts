@@ -1,8 +1,9 @@
 import { httpResource } from '@angular/common/http';
-import { Component, computed } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MetricCardComponent } from '../../../shared/ui/metric-card/metric-card.component';
 import { PageHeaderComponent } from '../../../shared/ui/page-header/page-header.component';
+import { CompanyContextService } from '../../../core/company/company-context.service';
 
 interface Product {
   id: string;
@@ -127,7 +128,9 @@ function localDateParam(date: Date): string {
     <section class="page-content">
       <app-page-header
         title="Visão geral"
-        description="Acompanhe os principais indicadores e alertas da sua operação."
+        [description]="companyContext.isPersonalized()
+          ? 'Acompanhe pedidos, produção, estoque de produtos e resultados da empresa ativa.'
+          : 'Acompanhe os principais indicadores e alertas da sua operação.'"
       />
 
       @if (hasErrors()) {
@@ -208,13 +211,17 @@ function localDateParam(date: Date): string {
       </div>
 
       <div class="dashboard-columns dashboard-columns-bottom">
+        @if (companyContext.activeCompany()) {
         <section class="panel dashboard-panel">
           <div class="panel-heading">
             <div>
-              <h2>Estoque que exige atenção</h2>
-              <p>Bobinas abaixo do mínimo e produtos acabados em nível baixo</p>
-            </div>
-            <a class="dashboard-link" routerLink="/inventory/spools">Ver estoque →</a>
+            <h2>{{ companyContext.isPersonalized() ? 'Produtos prontos que exigem atenção' : 'Estoque que exige atenção' }}</h2>
+            <p>{{ companyContext.isPersonalized()
+              ? 'Produtos acabados abaixo do nível mínimo'
+              : 'Bobinas abaixo do mínimo e produtos acabados em nível baixo' }}</p>
+          </div>
+          <a class="dashboard-link" [routerLink]="companyContext.isPersonalized()
+            ? '/inventory/finished-goods' : '/inventory/spools'">Ver estoque →</a>
           </div>
           @if (stockAlerts().length) {
             <div class="dashboard-list">
@@ -241,7 +248,9 @@ function localDateParam(date: Date): string {
             </div>
           }
         </section>
+        }
 
+        @if (companyContext.isThreeD()) {
         <section class="panel dashboard-panel">
           <div class="panel-heading">
             <div>
@@ -266,6 +275,7 @@ function localDateParam(date: Date): string {
             <div class="dashboard-empty">Nenhuma impressora cadastrada.</div>
           }
         </section>
+        }
       </div>
 
       <section class="panel quick-panel">
@@ -278,10 +288,33 @@ function localDateParam(date: Date): string {
         <div class="quick-grid">
           <a class="quick-link" routerLink="/catalog">
             <span class="quick-icon orange">▦</span>
-            <span><strong>Catálogo</strong><small>Produtos e precificação</small></span><b>→</b>
+            <span><strong>Catálogo</strong><small>Produtos e variações</small></span><b>→</b>
           </a>
-          <a class="quick-link" routerLink="/finance">
+          <a class="quick-link" routerLink="/pricing">
             <span class="quick-icon green">$</span>
+            <span><strong>Precificação</strong><small>Simule custos e preço de venda</small></span><b>→</b>
+          </a>
+          @if (companyContext.isThreeD()) {
+          <a class="quick-link" routerLink="/inventory/spools">
+            <span class="quick-icon blue">◉</span>
+            <span><strong>Bobinas</strong><small>Estoque e consumo</small></span><b>→</b>
+          </a>
+          <a class="quick-link" routerLink="/printers">
+            <span class="quick-icon violet">▣</span>
+            <span><strong>Impressoras</strong><small>Equipamentos e capacidade</small></span><b>→</b>
+          </a>
+          } @else if (companyContext.isPersonalized()) {
+          <a class="quick-link" routerLink="/inventory/finished-goods">
+            <span class="quick-icon blue">▣</span>
+            <span><strong>Produtos prontos</strong><small>Estoque de itens acabados</small></span><b>→</b>
+          </a>
+          <a class="quick-link" routerLink="/orders">
+            <span class="quick-icon orange">⇄</span>
+            <span><strong>Pedidos</strong><small>Acompanhe os pedidos recebidos</small></span><b>→</b>
+          </a>
+          }
+          <a class="quick-link" routerLink="/finance">
+            <span class="quick-icon green">◈</span>
             <span><strong>Financeiro</strong><small>Entradas e resultados</small></span><b>→</b>
           </a>
           <a class="quick-link" routerLink="/channels">
@@ -294,16 +327,23 @@ function localDateParam(date: Date): string {
   `,
 })
 export class DashboardPageComponent {
+  readonly companyContext = inject(CompanyContextService);
   readonly #today = new Date();
   readonly #from = localDateParam(new Date(this.#today.getFullYear(), this.#today.getMonth(), 1));
   readonly #to = localDateParam(this.#today);
   readonly currentMonth = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' }).format(this.#today);
 
   readonly #products = httpResource<Product[]>(() => '/api/v1/products');
-  readonly #spools = httpResource<Spool[]>(() => '/api/v1/inventory/spools');
+  readonly #spools = httpResource<Spool[]>(() =>
+    this.companyContext.activeCompany()?.segment !== 'IMPRESSAO_3D'
+      ? undefined
+      : '/api/v1/inventory/spools',
+  );
   readonly #orders = httpResource<MarketplaceOrder[]>(() => '/api/v1/orders');
   readonly #production = httpResource<ProductionOrder[]>(() => '/api/v1/production-orders');
-  readonly #printers = httpResource<Printer[]>(() => '/api/v1/printers');
+  readonly #printers = httpResource<Printer[]>(() =>
+    this.companyContext.activeCompany()?.segment !== 'IMPRESSAO_3D' ? undefined : '/api/v1/printers',
+  );
   readonly #supplies = httpResource<Supply[]>(() => '/api/v1/inventory/supplies');
   readonly #finishedGoods = httpResource<FinishedGoods[]>(() => '/api/v1/inventory/finished-goods');
   readonly #profitLoss = httpResource<ProfitLoss[]>(
@@ -322,6 +362,7 @@ export class DashboardPageComponent {
   ].some(Boolean));
 
   readonly metrics = computed<Metric[]>(() => {
+    if (!this.companyContext.activeCompany()) return [];
     const orders = this.#orders.value() ?? [];
     const production = this.#production.value() ?? [];
     const activeOrders = orders.filter((order) => activeOrderStatuses.has(order.status)).length;
@@ -335,14 +376,27 @@ export class DashboardPageComponent {
       + finishedGoods.filter((stock) => stock.lowStock).length;
     const accumulatedMinutes = printers.reduce((total, printer) => total + printer.accumulatedPrintMinutes, 0);
 
-    return [
+    const metrics: Metric[] = [
       { label: 'Pedidos em andamento', value: this.countOrLoading(this.#orders, activeOrders), detail: 'Recebidos, aprovados, em produção ou prontos para envio', icon: '⇄', tone: 'orange' },
       { label: 'Ordens em produção', value: this.countOrLoading(this.#production, activeProduction), detail: 'Em todas as etapas ativas', icon: '▥', tone: 'violet' },
       { label: 'Resultado do mês', value: this.isLoading(this.#profitLoss) ? '…' : this.formatMoney(monthlyNet), detail: 'Receitas menos despesas', icon: '$', tone: monthlyNet >= 0 ? 'green' : 'orange' },
-      { label: 'Alertas de estoque', value: this.countOrLoading(this.#spools, lowStock), detail: 'Bobinas e produtos acabados', icon: '◉', tone: lowStock ? 'orange' : 'green' },
-      { label: 'Impressoras', value: this.countOrLoading(this.#printers, printers.length), detail: `${this.formatHours(accumulatedMinutes)} acumuladas`, icon: '▤', tone: 'blue' },
       { label: 'Produtos ativos', value: this.countOrLoading(this.#products, (this.#products.value() ?? []).filter((product) => product.active).length), detail: 'No catálogo', icon: '▦', tone: 'green' },
     ];
+    if (this.companyContext.isPersonalized()) {
+      metrics.splice(3, 0, {
+        label: 'Produtos prontos em alerta',
+        value: this.countOrLoading(this.#finishedGoods, finishedGoods.filter((stock) => stock.lowStock).length),
+        detail: 'Abaixo do estoque mínimo',
+        icon: '▣',
+        tone: finishedGoods.some((stock) => stock.lowStock) ? 'orange' : 'green',
+      });
+      return metrics;
+    }
+    metrics.splice(3, 0,
+      { label: 'Alertas de estoque', value: this.countOrLoading(this.#spools, lowStock), detail: 'Bobinas e produtos acabados', icon: '◉', tone: lowStock ? 'orange' : 'green' },
+      { label: 'Impressoras', value: this.countOrLoading(this.#printers, printers.length), detail: `${this.formatHours(accumulatedMinutes)} acumuladas`, icon: '▤', tone: 'blue' },
+    );
+    return metrics;
   });
 
   readonly printers = computed(() => this.#printers.value() ?? []);

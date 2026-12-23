@@ -17,6 +17,7 @@ export interface OrderFormValue {
   source: string;
   externalOrderId: string;
   customerName: string;
+  customerPhone: string;
   marketplaceFee: number;
   shippingFee: number;
 }
@@ -32,6 +33,7 @@ export interface CreateOrderRequest {
   source: string;
   externalOrderId: string | null;
   customerName: string | null;
+  customerPhone: string | null;
   customerReference: string | null;
   shippingDeadline: string | null;
   notes: string | null;
@@ -46,6 +48,7 @@ export interface EditOrderValue {
   source: string;
   externalOrderId: string | null;
   customerName: string | null;
+  customerPhone: string | null;
   customerReference: string | null;
   shippingDeadline: string | null;
   notes: string | null;
@@ -81,6 +84,7 @@ export interface EditOrderValue {
         </select></label>
         <label>ID externo<input [formField]="orderForm.externalOrderId"></label>
         <label>Cliente<input [formField]="orderForm.customerName"></label>
+        <label>Telefone do cliente<input type="tel" autocomplete="tel" [formField]="orderForm.customerPhone"></label>
         <label>Taxa (R$)<input type="number" step="0.01" [formField]="orderForm.marketplaceFee"></label>
         <label>Frete (R$)<input type="number" step="0.01" [formField]="orderForm.shippingFee"></label>
         <div class="order-items">
@@ -133,6 +137,7 @@ export class OrderFormComponent {
     source: 'MANUAL',
     externalOrderId: '',
     customerName: '',
+    customerPhone: '',
     marketplaceFee: 0,
     shippingFee: 0,
   });
@@ -142,6 +147,7 @@ export class OrderFormComponent {
     required(path.source);
     maxLength(path.externalOrderId, 160);
     maxLength(path.customerName, 200);
+    maxLength(path.customerPhone, 40);
     min(path.marketplaceFee, 0);
     min(path.shippingFee, 0);
   });
@@ -155,6 +161,7 @@ export class OrderFormComponent {
           source: 'MANUAL',
           externalOrderId: '',
           customerName: '',
+          customerPhone: '',
           marketplaceFee: 0,
           shippingFee: 0,
         });
@@ -166,6 +173,7 @@ export class OrderFormComponent {
         source: editing.source,
         externalOrderId: editing.externalOrderId ?? '',
         customerName: editing.customerName ?? '',
+        customerPhone: editing.customerPhone ?? '',
         marketplaceFee: editing.marketplaceFee,
         shippingFee: editing.shippingFee,
       });
@@ -211,6 +219,7 @@ export class OrderFormComponent {
           source: value.source,
           externalOrderId: value.externalOrderId.trim() || null,
           customerName: value.customerName.trim() || null,
+          customerPhone: value.customerPhone.trim() || null,
           customerReference: this.editing()?.customerReference ?? null,
           shippingDeadline: this.editing()?.shippingDeadline ?? null,
           notes: this.editing()?.notes ?? null,
@@ -218,7 +227,7 @@ export class OrderFormComponent {
           shippingFee: value.shippingFee,
           items: items.map(({ variationId, quantity, unitPrice }) => ({ variationId, quantity, unitPrice })),
         });
-        this.model.update((current) => ({ ...current, externalOrderId: '', customerName: '' }));
+        this.model.update((current) => ({ ...current, externalOrderId: '', customerName: '', customerPhone: '' }));
         return undefined;
       },
     });

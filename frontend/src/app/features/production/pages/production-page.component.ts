@@ -3,6 +3,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormField, form, maxLength, min, required, submit } from '@angular/forms/signals';
 import { ErpApiService } from '../../../core/data-access/erp-api.service';
 import { PageHeaderComponent } from '../../../shared/ui/page-header/page-header.component';
+import { CompanyContextService } from '../../../core/company/company-context.service';
 
 interface ProductOption {
   variations?: Array<{ id: string; sku: string; name: string }>;
@@ -60,7 +61,9 @@ const statusNames: Record<string, string> = {
   imports: [FormField, PageHeaderComponent],
   template: `
     <section class="page-content">
-      <app-page-header title="Produção" description="Gerencie ordens, impressoras e o fluxo Kanban da fábrica." />
+      <app-page-header title="Produção" [description]="companyContext.isPersonalized()
+        ? 'Gerencie ordens e o fluxo de produção dos seus personalizados.'
+        : 'Gerencie ordens, impressoras e o fluxo Kanban da fábrica.'" />
       @if (notice()) { <div class="alert success-message" role="status">{{ notice() }}</div> }
       @if (error()) { <div class="alert error-message" role="alert">{{ error() }}</div> }
       <section class="panel create-panel">
@@ -109,7 +112,7 @@ const statusNames: Record<string, string> = {
                   <span class="record-status">{{ statusName(order.status) }}</span>
                 </div>
                 <div class="production-actions">
-                  @if (order.status !== 'SHIPPED' && order.status !== 'CANCELLED') {
+                  @if (companyContext.isThreeD() && order.status !== 'SHIPPED' && order.status !== 'CANCELLED') {
                     <label class="compact-field">Impressora
                       <select [value]="order.printerId ?? ''" (change)="assignPrinter(order.id, $event)">
                         <option value="">Sem impressora</option>
@@ -147,13 +150,16 @@ const statusNames: Record<string, string> = {
 })
 export class ProductionPageComponent {
   readonly #api = inject(ErpApiService);
+  readonly companyContext = inject(CompanyContextService);
   readonly #reloadKey = signal(0);
   readonly #orders = httpResource<ProductionOrder[]>(() => {
     this.#reloadKey();
     return '/api/v1/production-orders';
   });
   readonly #products = httpResource<ProductOption[]>(() => '/api/v1/products');
-  readonly #printers = httpResource<PrinterOption[]>(() => '/api/v1/printers');
+  readonly #printers = httpResource<PrinterOption[]>(() =>
+    this.companyContext.activeCompany()?.segment !== 'IMPRESSAO_3D' ? undefined : '/api/v1/printers',
+  );
   readonly orders = computed(() => this.#orders.hasValue() ? this.#orders.value() : []);
   readonly variations = computed(() => (this.#products.hasValue() ? this.#products.value() : [])
     .flatMap((product) => product.variations ?? []));

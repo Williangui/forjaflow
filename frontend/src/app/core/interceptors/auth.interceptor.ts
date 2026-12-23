@@ -20,9 +20,8 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
     request = request.clone({ url: `${apiUrl}${request.url}` });
   }
   const token = auth.token();
-  if (!token || !isApiRequest) {
-    return next(request);
-  }
+  if (!token || !isApiRequest) return next(request);
+
   return next(request.clone({ setHeaders: { Authorization: `Bearer ${token}` } })).pipe(
     catchError((error: unknown) => {
       if (error instanceof HttpErrorResponse && error.status === 401) {

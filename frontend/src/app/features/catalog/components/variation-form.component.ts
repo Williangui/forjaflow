@@ -9,7 +9,6 @@ export interface ProductOption {
 
 export interface VariationFormValue {
   productId: string;
-  sku: string;
   name: string;
 }
 
@@ -28,7 +27,6 @@ export interface VariationFormValue {
             <option [value]="product.id">{{ product.sku }} — {{ product.name }}</option>
           }
         </select></label>
-        <label>SKU da variação<input [formField]="variationForm.sku"></label>
         <label>Nome<input [formField]="variationForm.name"></label>
         <button class="primary-button" type="submit">+ Adicionar variação</button>
       </form>
@@ -39,11 +37,9 @@ export class VariationFormComponent {
   readonly products = input<ProductOption[]>([]);
   readonly resetKey = input(0);
   readonly submitted = output<VariationFormValue>();
-  readonly model = signal<VariationFormValue>({ productId: '', sku: '', name: '' });
+  readonly model = signal<VariationFormValue>({ productId: '', name: '' });
   readonly variationForm = form(this.model, (path) => {
     required(path.productId);
-    required(path.sku);
-    maxLength(path.sku, 80);
     required(path.name);
     maxLength(path.name, 200);
   });
@@ -53,8 +49,8 @@ export class VariationFormComponent {
     void submit(this.variationForm, {
       action: async () => {
         const value = this.model();
-        this.submitted.emit({ ...value, sku: value.sku.trim(), name: value.name.trim() });
-        this.model.set({ ...value, sku: '', name: '' });
+        this.submitted.emit({ ...value, name: value.name.trim() });
+        this.model.set({ productId: '', name: '' });
         return undefined;
       },
     });

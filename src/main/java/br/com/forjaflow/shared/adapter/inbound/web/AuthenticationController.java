@@ -24,6 +24,7 @@ public class AuthenticationController {
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         AuthenticatedUser user = authentication.authenticate(
                 request.username(), request.password());
-        return new LoginResponse(user.accessToken(), "Bearer", user.expiresAt());
+        return new LoginResponse(user.accessToken(), "Bearer", user.expiresAt(),
+                user.username(), user.displayName(), user.role(), user.companyId());
     }
 }

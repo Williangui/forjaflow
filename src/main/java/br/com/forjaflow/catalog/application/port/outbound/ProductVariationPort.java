@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface ProductVariationPort extends CrudRepositoryPort<ProductVariation, UUID> {
     Optional<ProductVariation> findByIdWithFilaments(UUID id);
+
+    boolean existsBySkuIgnoreCase(String sku);
 }

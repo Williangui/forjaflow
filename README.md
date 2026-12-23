@@ -1,6 +1,6 @@
 # ForjaFlow
 
-ERP para operação de impressão 3D: API Java 25/Spring Boot 4 e aplicação web Angular 22 em projetos separados, com PostgreSQL e Flyway.
+ERP multiempresa para impressão 3D e personalizados: API Java 25/Spring Boot 4 e aplicação web Angular 22 em projetos separados, com PostgreSQL e Flyway.
 
 ## Publicar a interface grátis no GitHub Pages
 
@@ -48,7 +48,7 @@ O Compose inicia PostgreSQL, API e frontend. As portas publicadas ficam restrita
 
 Para encerrar sem apagar os dados, execute `docker compose down`. A remoção dos volumes (`docker compose down -v`) apaga permanentemente os dados locais.
 
-No desenvolvimento local, inicie o PostgreSQL com `docker compose up -d db` e execute `.\dev-run.ps1` na raiz do projeto. O script carrega as variáveis do `.env` para o processo Java e configura a URL do banco para `localhost`; o Maven e o frontend continuam rodando fora do Docker. O Spring Boot não carrega `.env` automaticamente, portanto executar `.\mvnw.cmd spring-boot:run` diretamente usa apenas as variáveis já configuradas no terminal. O frontend pode ser iniciado separadamente com `cd frontend; npm ci; npm start`; o proxy Angular encaminha `/api` para `localhost:8080`.
+Para desenvolvimento local, configure o SDK do projeto e o JDK usado pelo Maven no IntelliJ IDEA como Java 25. Copie `.env.example` para `.env`, ajuste as credenciais e inicie o PostgreSQL com `docker compose up -d db`. No Windows, `.\dev-run.ps1` carrega as variáveis de `.env` e inicia a API; no Linux/macOS, use um terminal configurado com JDK 25, exporte as variáveis de banco e administrador e execute `./mvnw spring-boot:run`. O frontend pode ser iniciado separadamente com `cd frontend && npm ci && npm start`; o proxy Angular encaminha `/api` para `localhost:8080`. Para iniciar todo o ambiente em containers, sem configurar Java ou Node localmente, use `docker compose up --build`; a interface fica em `http://localhost:4200` e a API em `http://localhost:8080`.
 
 ## Frontend Angular
 
@@ -68,15 +68,20 @@ O backend é organizado por bounded context (`catalog`, `inventory`, `marketplac
 
 Todas as rotas abaixo exigem JWT Bearer, exceto `POST /api/v1/auth/login` e `/actuator/health`.
 
+O preço de PERSONALIZADOS usa `preço = (custo dos insumos + embalagem + outros custos + taxa fixa) / (1 - comissão% - margem%)`. A comissão e a margem devem somar menos de 100%; valores monetários são arredondados para centavos. A geração de SKU usa a primeira palavra normalizada do nome do produto (até 12 caracteres) seguida de uma sequência bloqueada com `PESSIMISTIC_WRITE`, compartilhada entre produtos e variações e isolada por empresa e segmento (por exemplo, `CANECA-000001`). Produtos legados permanecem no segmento `IMPRESSAO_3D`; as rotas de fatiagem e leitura de 3MF para esse segmento continuam disponíveis.
+
 | Domínio | Método e endpoint | Operação |
 |---|---|---|
 | Autenticação | `POST` `/api/v1/auth/login` | Trocar usuário e senha por token JWT |
-| Catálogo | `GET`, `POST` `/api/v1/products` | Listar e cadastrar produtos |
+| Catálogo | `GET`, `POST` `/api/v1/products` | Listar e cadastrar produtos; SKU automático com base no nome, sequencial por empresa e segmento |
 | Catálogo | `GET`, `PUT`, `DELETE` `/api/v1/products/{id}` | Consultar, atualizar e desativar produto |
 | Catálogo | `POST` `/api/v1/products/{id}/variations` | Adicionar variação |
 | Catálogo | `PUT` `/api/v1/products/variations/{variationId}/slicing` | Registrar arquivo, tempo, materiais e consumo estimado da fatiagem |
 | Precificação | `POST` `/api/v1/pricing/calculate` | Calcular preço sugerido, custo de filamento e energia, comissão e margem |
 | Precificação | `GET`/`PUT` `/api/v1/pricing/settings` | Consultar ou salvar os valores padrão do simulador |
+| Personalizados | `POST` `/api/v1/pricing/personalizados/simulate` | Simular custo e preço com múltiplos insumos, embalagem, outros custos, comissão, taxa fixa e margem |
+| Personalizados | `POST` `/api/v1/pricing/personalizados` | Salvar a ficha de custo como produto do segmento `PERSONALIZADOS` |
+| Personalizados | `GET` `/api/v1/pricing/personalizados/{productId}` | Consultar e recalcular uma ficha salva |
 | Arquivos | `POST` `/api/v1/files` (multipart: `file`, `type`) | Armazenar projeto de fatiagem ou etiqueta |
 | Arquivos | `GET` `/api/v1/files/{id}` | Baixar arquivo armazenado |
 | Arquivos | `GET` `/api/v1/files/{id}/slicing-metadata` | Extrair peso, filamentos e tempo estimado de um projeto 3MF |

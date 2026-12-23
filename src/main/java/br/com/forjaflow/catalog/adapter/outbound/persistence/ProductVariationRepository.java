@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ProductVariationRepository extends JpaRepository<ProductVariation, UUID>, ProductVariationPort {
+    boolean existsBySkuIgnoreCase(String sku);
+
     @EntityGraph(attributePaths = "filaments")
     @Query("select v from ProductVariation v where v.id = :id")
     Optional<ProductVariation> findByIdWithFilaments(UUID id);

@@ -13,6 +13,7 @@ import javax.crypto.SecretKey;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.UUID;
 
 @Component
 public class JwtTokenService {
@@ -28,12 +29,27 @@ public class JwtTokenService {
     }
 
     public IssuedToken issue(String username) {
+        return issue(username, null);
+    }
+
+    public IssuedToken issue(String username, String role) {
+        return issue(username, role, null);
+    }
+
+    public IssuedToken issue(String username, String role, UUID companyId) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(TOKEN_LIFETIME);
-        String token = Jwts.builder()
+        var builder = Jwts.builder()
                 .subject(username)
                 .issuedAt(Date.from(now))
-                .expiration(Date.from(expiresAt))
+                .expiration(Date.from(expiresAt));
+        if (role != null) {
+            builder.claim("role", role);
+        }
+        if (companyId != null) {
+            builder.claim("companyId", companyId.toString());
+        }
+        String token = builder
                 .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
         return new IssuedToken(token, expiresAt);

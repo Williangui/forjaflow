@@ -54,7 +54,8 @@ public class MarketplaceController {
                 .map(item -> new OrderLine(item.variationId(), item.quantity(), item.unitPrice()))
                 .toList();
         return marketplace.createOrder(request.channelId(), request.externalOrderId(), request.source(),
-                request.customerName(), request.customerReference(), request.shippingDeadline(), request.notes(),
+                request.customerName(), request.customerPhone(), request.customerReference(),
+                request.shippingDeadline(), request.notes(),
                 request.marketplaceFee(), request.shippingFee(), lines);
     }
 
@@ -74,7 +75,8 @@ public class MarketplaceController {
                 .map(item -> new OrderLine(item.variationId(), item.quantity(), item.unitPrice()))
                 .toList();
         return marketplace.updateOrder(id, request.channelId(), request.externalOrderId(), request.source(),
-                request.customerName(), request.customerReference(), request.shippingDeadline(), request.notes(),
+                request.customerName(), request.customerPhone(), request.customerReference(),
+                request.shippingDeadline(), request.notes(),
                 request.marketplaceFee(), request.shippingFee(), lines);
     }
 
