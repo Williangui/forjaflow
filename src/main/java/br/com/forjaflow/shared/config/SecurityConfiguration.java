@@ -38,6 +38,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/v1/companies/available",
                                 "/api/v1/companies/select", "/api/v1/companies/current").authenticated()
                         .requestMatchers("/api/v1/companies/**").hasRole("ADMIN")
+                        .requestMatchers("/api/v1/users/me", "/api/v1/users/me/**").authenticated()
                         .requestMatchers("/api/v1/users/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .sessionManagement(session ->
@@ -85,6 +86,6 @@ public class SecurityConfiguration {
 
     @Bean
     PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(12);
     }
 }

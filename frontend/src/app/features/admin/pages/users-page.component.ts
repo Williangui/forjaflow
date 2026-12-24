@@ -29,20 +29,20 @@ interface UserRecord {
       <section class="panel create-panel">
         <div class="panel-heading admin-form-heading">
           <span class="admin-heading-icon user-heading-icon">U</span>
-          <div><h2>{{ editingUserId() ? 'Empresas do usuário' : 'Adicionar à equipe' }}</h2>
-            <p>{{ editingUserId() ? 'Atualize as empresas vinculadas a esta pessoa.' : 'Crie um acesso e defina seu perfil e suas empresas.' }}</p></div>
+          <div><h2>{{ editingUserId() ? 'Editar usuário' : 'Adicionar à equipe' }}</h2>
+            <p>{{ editingUserId() ? 'Atualize o perfil e as empresas vinculadas a esta pessoa.' : 'Crie um acesso e defina seu perfil e suas empresas.' }}</p></div>
           <span class="admin-count">{{ users().length }} {{ users().length === 1 ? 'pessoa' : 'pessoas' }}</span>
         </div>
         <form class="inline-form user-form" (submit)="create($event)">
           @if (!editingUserId()) {
             <label>Nome<input name="name" [value]="name()" (input)="name.set(inputValue($event))" maxlength="120"></label>
             <label>Usuário<input name="username" [value]="username()" (input)="username.set(inputValue($event))" minlength="3" maxlength="80"></label>
-            <label>Senha<input name="password" type="password" [value]="password()" (input)="password.set(inputValue($event))" minlength="8" maxlength="100"></label>
-            <label>Perfil<select [value]="role()" (change)="role.set(selectValue($event))">
-              <option value="OPERATOR">Operador</option>
-              <option value="ADMIN">Administrador</option>
-            </select></label>
+            <label>Senha (mínimo 12 caracteres)<input name="password" type="password" [value]="password()" (input)="password.set(inputValue($event))" minlength="12" maxlength="100"></label>
           }
+          <label>Perfil<select [value]="role()" (change)="role.set(selectValue($event))">
+            <option value="OPERATOR">Operador</option>
+            <option value="ADMIN">Administrador</option>
+          </select></label>
           <fieldset class="company-memberships">
             <legend>Empresas disponíveis para este usuário</legend>
             @for (company of companyContext.companies(); track company.id) {
@@ -60,7 +60,7 @@ interface UserRecord {
             }
           </fieldset>
           <button class="primary-button" type="submit" [disabled]="pending()">
-            {{ pending() ? 'Salvando…' : editingUserId() ? 'Salvar empresas' : 'Criar usuário' }}
+            {{ pending() ? 'Salvando…' : editingUserId() ? 'Salvar alterações' : 'Criar usuário' }}
           </button>
           @if (editingUserId()) {
             <button class="secondary-button" type="button" (click)="cancelCompanyEdit()">Cancelar</button>
@@ -102,8 +102,11 @@ interface UserRecord {
                 </div>
                 <div class="admin-record-footer">
                   <small>Acesso e permissões</small>
-                  <button class="secondary-button" type="button" (click)="editCompanies(user)">
-                    Gerenciar empresas</button>
+                  <span class="record-actions">
+                    <button class="secondary-button" type="button" (click)="editCompanies(user)">
+                      Editar usuário</button>
+                    <button class="danger-button" type="button" (click)="deleteUser(user)">Excluir</button>
+                  </span>
                 </div>
               </article>
             }
@@ -154,12 +157,18 @@ export class UsersPageComponent implements OnInit {
       }
       this.pending.set(true);
       try {
-        const updated = await firstValueFrom(this.#http.put<UserRecord>(
+        const withCompanies = await firstValueFrom(this.#http.put<UserRecord>(
           `/api/v1/users/${editingId}/companies`,
           { companyIds: this.selectedCompanyIds() },
         ));
+        const updated = await firstValueFrom(this.#http.put<UserRecord>(
+          `/api/v1/users/${editingId}/role`,
+          { role: this.role() },
+        ));
+        updated.companyIds = withCompanies.companyIds;
+        updated.companies = withCompanies.companies;
         this.users.update((items) => items.map((user) => user.id === updated.id ? updated : user));
-        this.notice.set('Empresas vinculadas ao usuário atualizadas.');
+        this.notice.set('Usuário atualizado.');
         this.cancelCompanyEdit();
       } catch (exception: unknown) {
         this.error.set(this.extractError(exception));
@@ -168,9 +177,9 @@ export class UsersPageComponent implements OnInit {
       }
       return;
     }
-    if (!this.name().trim() || this.username().trim().length < 3 || this.password().length < 8
+    if (!this.name().trim() || this.username().trim().length < 3 || this.password().length < 12
       || !this.selectedCompanyIds().length) {
-      this.error.set('Informe nome, usuário, senha e ao menos uma empresa para vincular.');
+      this.error.set('Informe nome, usuário, senha com pelo menos 12 caracteres e ao menos uma empresa.');
       return;
     }
     this.pending.set(true);
@@ -215,7 +224,25 @@ export class UsersPageComponent implements OnInit {
     this.error.set('');
     this.notice.set('');
     this.editingUserId.set(user.id);
+    this.role.set(user.role);
     this.selectedCompanyIds.set(user.companyIds ?? []);
+  }
+
+  async deleteUser(user: UserRecord): Promise<void> {
+    if (!window.confirm(`Excluir o usuário ${user.name}? Esta ação não pode ser desfeita.`)) return;
+    this.pending.set(true);
+    this.error.set('');
+    this.notice.set('');
+    try {
+      await firstValueFrom(this.#http.delete(`/api/v1/users/${user.id}`));
+      this.users.update((items) => items.filter((item) => item.id !== user.id));
+      if (this.editingUserId() === user.id) this.cancelCompanyEdit();
+      this.notice.set('Usuário excluído.');
+    } catch (exception: unknown) {
+      this.error.set(this.extractError(exception));
+    } finally {
+      this.pending.set(false);
+    }
   }
 
   cancelCompanyEdit(): void {

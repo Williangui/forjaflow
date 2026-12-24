@@ -12,6 +12,8 @@ a { color: inherit; }
 .nav-caption, .eyebrow { color: #929eaa; font-size: 10px; font-weight: 750; letter-spacing: 1.4px; }
 .nav-caption { margin: 42px 10px 13px; }
 .sidebar nav { display: grid; gap: 5px; }
+.sidebar nav .nav-caption { margin: 19px 10px 8px; }
+.sidebar nav .nav-caption:first-child { margin-top: 21px; }
 .nav-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 12px; border: 0; border-radius: 7px; background: transparent; color: #b7c1ca; text-align: left; text-decoration: none; font-size: 13px; transition: .15s ease; }
 .nav-item:hover { background: #202e39; color: #fff; }
 .nav-item.active { background: #293744; color: #fff; font-weight: 650; box-shadow: inset 3px 0 #f18a4d; }
@@ -220,9 +222,16 @@ h1, h2, p { margin-top: 0; }
 .company-option-content { display: grid; gap: 4px; min-width: 0; }
 .company-option-content strong { overflow: hidden; color: #46525d; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .company-option-content small { color: #97a1a9; font-size: 9px; }
+.profile-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.profile-form label { display: grid; gap: 7px; color: #687581; font-size: 10px; font-weight: 650; }
+.profile-form input { height: 38px; padding: 0 10px; border: 1px solid #dde3e8; border-radius: 5px; background: #fff; color: #33404b; font-size: 11px; }
+.profile-form input:disabled { background: #f4f6f7; color: #87939d; }
+.profile-form .form-actions { grid-column: 1 / -1; }
 .user-meta { margin-top: 11px; }
 .role-badge { background: #f0f3f6; color: #66737e; }
 .role-badge.admin-role-badge { background: #fff0e7; color: #c76532; }
+.danger-button { min-height: 34px; padding: 8px 10px; border: 1px solid #edb8b2; border-radius: 6px; background: #fff; color: #b44b42; font-size: 10px; cursor: pointer; }
+.danger-button:hover { background: #fff4f2; border-color: #dc9289; }
 .admin-username { overflow: hidden; color: #8b97a0; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .user-company-list { min-height: 77px; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef0f2; }
 .user-company-list > strong { color: #77838d; font-size: 9px; font-weight: 650; }

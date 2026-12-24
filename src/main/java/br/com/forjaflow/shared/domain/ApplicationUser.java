@@ -70,6 +70,18 @@ public class ApplicationUser {
         this.companies = new LinkedHashSet<>(companies);
     }
 
+    public void setRole(UserRole role) {
+        this.role = role;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
+    }
+
     @PrePersist
     protected void setCreatedAt() {
         createdAt = Instant.now();

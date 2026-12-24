@@ -3,6 +3,7 @@ package br.com.forjaflow.shared.application;
 import br.com.forjaflow.shared.application.dto.AuthenticatedUser;
 import br.com.forjaflow.shared.adapter.outbound.persistence.ApplicationUserRepository;
 import br.com.forjaflow.shared.domain.ApplicationUser;
+import br.com.forjaflow.shared.domain.UserRole;
 import br.com.forjaflow.shared.config.JwtTokenService;
 import br.com.forjaflow.shared.config.IssuedToken;
 import br.com.forjaflow.shared.config.SecurityProperties;
@@ -15,7 +16,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.time.Instant;
 import java.util.Comparator;
 import br.com.forjaflow.shared.config.CompanyTenantIdentifierResolver;
 
@@ -27,27 +27,51 @@ public class AuthenticationUseCase {
     private final ApplicationUserRepository users;
     private final PasswordEncoder passwordEncoder;
 
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthenticatedUser authenticate(String username, String password) {
-        boolean validUser = MessageDigest.isEqual(
-                securityProperties.adminUser().getBytes(StandardCharsets.UTF_8),
-                username.getBytes(StandardCharsets.UTF_8));
-        boolean validPassword = MessageDigest.isEqual(
-                securityProperties.adminPassword().getBytes(StandardCharsets.UTF_8),
-                password.getBytes(StandardCharsets.UTF_8));
-        if (validUser && validPassword) {
-            IssuedToken token = tokens.issue(securityProperties.adminUser(), "ADMIN",
-                    CompanyTenantIdentifierResolver.DEFAULT_COMPANY_ID);
-            return new AuthenticatedUser(token.value(), token.expiresAt(),
-                    securityProperties.adminUser(), securityProperties.adminUser(), "ADMIN",
-                    CompanyTenantIdentifierResolver.DEFAULT_COMPANY_ID);
+        ApplicationUser user = users.findWithCompaniesByUsernameIgnoreCase(username).orElse(null);
+        if (user != null && user.isActive()
+                && passwordEncoder.matches(password, user.getPasswordHash())) {
+            if (isConfiguredAdmin(user.getUsername())) {
+                user.setRole(UserRole.ADMIN);
+                return authenticateConfiguredAdmin(user.getUsername(), user.getName());
+            }
+            return authenticateUser(user);
         }
 
-        ApplicationUser user = users.findWithCompaniesByUsernameIgnoreCase(username).orElse(null);
-        if (user == null || !user.isActive()
-                || !passwordEncoder.matches(password, user.getPasswordHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
+        if (user == null && isConfiguredAdminCredentials(username, password)) {
+            ApplicationUser admin = users.save(new ApplicationUser(
+                    securityProperties.adminUser(),
+                    securityProperties.adminUser(),
+                    passwordEncoder.encode(securityProperties.adminPassword()),
+                    UserRole.ADMIN));
+            return authenticateConfiguredAdmin(admin.getUsername(), admin.getName());
         }
+
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid username or password");
+    }
+
+    private boolean isConfiguredAdminCredentials(String username, String password) {
+        return MessageDigest.isEqual(
+                securityProperties.adminUser().getBytes(StandardCharsets.UTF_8),
+                username.getBytes(StandardCharsets.UTF_8))
+                && MessageDigest.isEqual(
+                securityProperties.adminPassword().getBytes(StandardCharsets.UTF_8),
+                password.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private boolean isConfiguredAdmin(String username) {
+        return securityProperties.adminUser().equalsIgnoreCase(username);
+    }
+
+    private AuthenticatedUser authenticateConfiguredAdmin(String username, String displayName) {
+        IssuedToken token = tokens.issue(username, "ADMIN",
+                CompanyTenantIdentifierResolver.DEFAULT_COMPANY_ID);
+        return new AuthenticatedUser(token.value(), token.expiresAt(), username, displayName,
+                "ADMIN", CompanyTenantIdentifierResolver.DEFAULT_COMPANY_ID);
+    }
+
+    private AuthenticatedUser authenticateUser(ApplicationUser user) {
         var company = user.getCompanies().stream()
                 .filter(br.com.forjaflow.shared.domain.Company::isActive)
                 .min(Comparator.comparing(br.com.forjaflow.shared.domain.Company::getName))
@@ -57,5 +81,4 @@ public class AuthenticationUseCase {
         return new AuthenticatedUser(token.value(), token.expiresAt(),
                 user.getUsername(), user.getName(), user.getRole().name(), company.getId());
     }
-
 }

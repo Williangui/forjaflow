@@ -22,6 +22,7 @@ export const routes: Routes = [
       { path: 'channels', loadChildren: () => import('./features/marketplace/marketplace.routes').then((m) => m.MARKETPLACE_ROUTES) },
       { path: 'users', canActivate: [adminGuard], loadComponent: () => import('./features/admin/pages/users-page.component').then((m) => m.UsersPageComponent) },
       { path: 'companies', canActivate: [adminGuard], loadComponent: () => import('./features/admin/pages/companies-page.component').then((m) => m.CompaniesPageComponent) },
+      { path: 'profile', loadComponent: () => import('./features/admin/pages/profile-page.component').then((m) => m.ProfilePageComponent) },
     ],
   },
   { path: '**', redirectTo: 'dashboard' },

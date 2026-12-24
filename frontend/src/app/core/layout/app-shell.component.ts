@@ -46,4 +46,5 @@ export class AppShellComponent {
     this.auth.logout();
     void this.#router.navigateByUrl('/login');
   }
+
 }
