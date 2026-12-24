@@ -17,6 +17,7 @@ interface OrderItem {
   quantity: number;
   unitPrice: number;
   lineTotal: number;
+  plannedPrintMinutes: number | null;
 }
 
 interface OrderRecord {
@@ -166,6 +167,7 @@ export class OrdersPageComponent {
         variationId: item.variationId,
         quantity: item.quantity,
         unitPrice: item.unitPrice,
+        plannedPrintMinutes: item.plannedPrintMinutes,
       })),
     });
   }

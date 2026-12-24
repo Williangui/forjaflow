@@ -5,6 +5,7 @@ import br.com.forjaflow.shared.adapter.outbound.persistence.CompanyRepository;
 import br.com.forjaflow.shared.application.dto.CompanyView;
 import br.com.forjaflow.shared.domain.Company;
 import br.com.forjaflow.catalog.application.port.outbound.SkuSequencePort;
+import br.com.forjaflow.quotes.application.port.outbound.QuoteNumberSequencePort;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import java.util.UUID;
 public class CompanyManagementUseCase {
     private final CompanyRepository companies;
     private final SkuSequencePort skuSequences;
+    private final QuoteNumberSequencePort quoteSequences;
 
     @Transactional(readOnly = true)
     public List<CompanyView> list() {
@@ -32,11 +34,12 @@ public class CompanyManagementUseCase {
     @Transactional
     public CompanyView create(CompanyRequest request) {
         Company company = new Company(request.name(), request.segment());
-        if (Boolean.FALSE.equals(request.active())) {
-            company.update(request.name(), request.segment(), false);
-        }
+        company.update(request.name(), request.segment(), !Boolean.FALSE.equals(request.active()),
+                request.logoAssetId(), request.email(), request.whatsapp(), request.instagram(),
+                request.paymentConditions(), request.defaultDeliveryDays(), request.quoteValidityDays());
         Company saved = companies.saveAndFlush(company);
         skuSequences.initializeForCompany(saved.getId());
+        quoteSequences.initializeForCompany(saved.getId());
         return toView(saved);
     }
 
@@ -44,7 +47,16 @@ public class CompanyManagementUseCase {
     public CompanyView update(UUID id, CompanyRequest request) {
         Company company = findCompany(id);
         company.update(request.name(), request.segment(),
-                request.active() == null ? company.isActive() : request.active());
+                request.active() == null ? company.isActive() : request.active(),
+                request.logoAssetId(), request.email(), request.whatsapp(), request.instagram(),
+                request.paymentConditions(), request.defaultDeliveryDays(), request.quoteValidityDays());
+        return toView(company);
+    }
+
+    @Transactional
+    public CompanyView updateLogo(UUID id, byte[] data, String contentType) {
+        Company company = findCompany(id);
+        company.updateLogo(data, contentType);
         return toView(company);
     }
 
@@ -62,6 +74,9 @@ public class CompanyManagementUseCase {
 
     public static CompanyView toView(Company company) {
         return new CompanyView(company.getId(), company.getName(), company.getSegment(),
-                company.isActive(), company.getSegment().availableFeatures());
+                company.isActive(), company.getSegment().availableFeatures(), company.getLogoAssetId(),
+                company.getEmail(), company.getWhatsapp(), company.getInstagram(), company.getPaymentConditions(),
+                company.getDefaultDeliveryDays(), company.getQuoteValidityDays(),
+                company.getLogoData() != null || company.getLogoAssetId() != null);
     }
 }

@@ -42,13 +42,14 @@ public class InventoryManagementUseCase {
     private final ProductVariationPort variations;
     private final SupplyCharacteristicCategoryPort characteristicCategories;
     private final SupplyCharacteristicValuePort characteristicValues;
+    private final SupplySkuGenerator supplySkus;
 
-    public SupplyView createSupply(String sku, String name, String unit, BigDecimal minimumQuantity,
+    public SupplyView createSupply(String name, String unit, BigDecimal minimumQuantity,
                                    BigDecimal unitCost, UUID characteristicValueId) {
         SupplyCharacteristicValue characteristicValue = characteristicValueId == null ? null
                 : characteristicValues.findById(characteristicValueId).orElseThrow(() -> new EntityNotFoundException(
                         "Valor de característica não encontrado: " + characteristicValueId));
-        return SupplyView.from(supplies.save(new SecondarySupply(sku, name, unit,
+        return SupplyView.from(supplies.save(new SecondarySupply(supplySkus.next(name), name, unit,
                 minimumQuantity == null ? BigDecimal.ZERO : minimumQuantity,
                 unitCost == null ? BigDecimal.ZERO : unitCost, characteristicValue)));
     }

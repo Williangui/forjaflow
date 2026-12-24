@@ -13,6 +13,7 @@ export const routes: Routes = [
       { path: 'dashboard', loadComponent: () => import('./features/dashboard/pages/dashboard-page.component').then((m) => m.DashboardPageComponent) },
       { path: 'catalog', loadChildren: () => import('./features/catalog/catalog.routes').then((m) => m.CATALOG_ROUTES) },
       { path: 'pricing', loadComponent: () => import('./features/catalog/pages/pricing-page.component').then((m) => m.PricingPageComponent) },
+      { path: 'quotes', loadComponent: () => import('./features/quotes/pages/quotes-page.component').then((m) => m.QuotesPageComponent) },
       { path: 'inventory', loadChildren: () => import('./features/inventory/inventory.routes').then((m) => m.INVENTORY_ROUTES) },
       { path: 'orders', loadChildren: () => import('./features/orders/orders.routes').then((m) => m.ORDERS_ROUTES) },
       { path: 'production', loadChildren: () => import('./features/production/production.routes').then((m) => m.PRODUCTION_ROUTES) },

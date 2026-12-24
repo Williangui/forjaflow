@@ -51,7 +51,7 @@ public class MarketplaceController {
     @ResponseStatus(HttpStatus.CREATED)
     public OrderView createOrder(@Valid @RequestBody OrderRequest request) {
         List<OrderLine> lines = request.items().stream()
-                .map(item -> new OrderLine(item.variationId(), item.quantity(), item.unitPrice()))
+                .map(item -> new OrderLine(item.variationId(), item.quantity(), item.unitPrice(), item.plannedPrintMinutes()))
                 .toList();
         return marketplace.createOrder(request.channelId(), request.externalOrderId(), request.source(),
                 request.customerName(), request.customerPhone(), request.customerReference(),
@@ -72,7 +72,7 @@ public class MarketplaceController {
     @PutMapping("/orders/{id}")
     public OrderView updateOrder(@PathVariable UUID id, @Valid @RequestBody OrderRequest request) {
         List<OrderLine> lines = request.items().stream()
-                .map(item -> new OrderLine(item.variationId(), item.quantity(), item.unitPrice()))
+                .map(item -> new OrderLine(item.variationId(), item.quantity(), item.unitPrice(), item.plannedPrintMinutes()))
                 .toList();
         return marketplace.updateOrder(id, request.channelId(), request.externalOrderId(), request.source(),
                 request.customerName(), request.customerPhone(), request.customerReference(),

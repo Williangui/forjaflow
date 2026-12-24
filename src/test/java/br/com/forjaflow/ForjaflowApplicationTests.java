@@ -356,6 +356,56 @@ class ForjaflowApplicationTests {
     }
 
     @Test
+    void calculatesMultipleFilamentsFromRegisteredSpoolCosts() throws Exception {
+        MvcResult firstSpool = mockMvc.perform(post("/api/v1/inventory/spools")
+                        .with(user("admin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"brand":"Marca A","material":"PLA","color":"Preto","initialGrams":1000,
+                                 "minimumAlertGrams":0,"purchaseCost":20}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        MvcResult secondSpool = mockMvc.perform(post("/api/v1/inventory/spools")
+                        .with(user("admin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"brand":"Marca B","material":"PETG","color":"Branco","initialGrams":500,
+                                 "minimumAlertGrams":0,"purchaseCost":15}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String firstSpoolId = new ObjectMapper().readTree(firstSpool.getResponse().getContentAsString())
+                .get("id").asText();
+        String secondSpoolId = new ObjectMapper().readTree(secondSpool.getResponse().getContentAsString())
+                .get("id").asText();
+
+        mockMvc.perform(post("/api/v1/pricing/calculate")
+                        .with(user("admin"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "filaments":[
+                                    {"spoolId":"%s","grams":100},
+                                    {"spoolId":"%s","grams":200}
+                                  ],
+                                  "packagingCost":0,
+                                  "otherCost":0,
+                                  "printerPowerWatts":0,
+                                  "printMinutes":0,
+                                  "electricityRatePerKwh":0,
+                                  "machineCostPerHour":0,
+                                  "commissionPercent":0,
+                                  "fixedMarketplaceFee":0,
+                                  "targetMarginPercent":0
+                                }
+                                """.formatted(firstSpoolId, secondSpoolId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.filamentCost").value(8))
+                .andExpect(jsonPath("$.suggestedPrice").value(8));
+    }
+
+    @Test
     void storesSlicingSpecificationAndProducesSimplifiedProfitLoss() throws Exception {
         String variationId = createVariation("SLICING-1");
         mockMvc.perform(put("/api/v1/products/variations/{variationId}/slicing", variationId)

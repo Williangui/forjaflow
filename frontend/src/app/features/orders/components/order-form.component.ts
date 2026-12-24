@@ -26,6 +26,7 @@ interface OrderItemFormValue {
   variationId: string;
   quantity: number;
   unitPrice: number;
+  plannedPrintMinutes?: number | null;
 }
 
 export interface CreateOrderRequest {
@@ -39,7 +40,7 @@ export interface CreateOrderRequest {
   notes: string | null;
   marketplaceFee: number;
   shippingFee: number;
-  items: Array<{ variationId: string; quantity: number; unitPrice: number }>;
+  items: Array<{ variationId: string; quantity: number; unitPrice: number; plannedPrintMinutes?: number | null }>;
 }
 
 export interface EditOrderValue {
@@ -54,7 +55,7 @@ export interface EditOrderValue {
   notes: string | null;
   marketplaceFee: number;
   shippingFee: number;
-  items: Array<{ variationId: string; quantity: number; unitPrice: number }>;
+  items: Array<{ variationId: string; quantity: number; unitPrice: number; plannedPrintMinutes?: number | null }>;
 }
 
 @Component({
@@ -225,7 +226,9 @@ export class OrderFormComponent {
           notes: this.editing()?.notes ?? null,
           marketplaceFee: value.marketplaceFee,
           shippingFee: value.shippingFee,
-          items: items.map(({ variationId, quantity, unitPrice }) => ({ variationId, quantity, unitPrice })),
+          items: items.map(({ variationId, quantity, unitPrice, plannedPrintMinutes }) => ({
+            variationId, quantity, unitPrice, plannedPrintMinutes: plannedPrintMinutes ?? null,
+          })),
         });
         this.model.update((current) => ({ ...current, externalOrderId: '', customerName: '', customerPhone: '' }));
         return undefined;

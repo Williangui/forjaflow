@@ -12,8 +12,10 @@ import br.com.forjaflow.marketplace.domain.MarketplaceOrderStatus;
 import br.com.forjaflow.marketplace.domain.MarketplaceOrderItem;
 import br.com.forjaflow.marketplace.domain.SalesChannel;
 import br.com.forjaflow.marketplace.domain.WebhookEvent;
+import br.com.forjaflow.production.application.port.outbound.ProductionOrderEventPort;
 import br.com.forjaflow.production.application.port.outbound.ProductionOrderPort;
 import br.com.forjaflow.production.domain.ProductionOrder;
+import br.com.forjaflow.production.domain.ProductionStatus;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import org.mockito.ArgumentCaptor;
 
 class MarketplaceUseCaseTest {
     private final SalesChannelPort channels = mock(SalesChannelPort.class);
@@ -36,8 +39,9 @@ class MarketplaceUseCaseTest {
     private final ProductVariationPort variations = mock(ProductVariationPort.class);
     private final WebhookEventPort webhooks = mock(WebhookEventPort.class);
     private final ProductionOrderPort productionOrders = mock(ProductionOrderPort.class);
+    private final ProductionOrderEventPort productionEvents = mock(ProductionOrderEventPort.class);
     private final MarketplaceUseCase useCase = new MarketplaceUseCase(channels, orders, variations, webhooks,
-            productionOrders);
+            productionOrders, productionEvents);
 
     @BeforeEach
     void setUp() {
@@ -45,6 +49,7 @@ class MarketplaceUseCaseTest {
         when(orders.save(any(MarketplaceOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(webhooks.save(any(WebhookEvent.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(productionOrders.save(any(ProductionOrder.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(productionEvents.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
     @Test
@@ -128,6 +133,7 @@ class MarketplaceUseCaseTest {
         when(item.getId()).thenReturn(itemId);
         when(item.getVariation()).thenReturn(variation);
         when(item.getQuantity()).thenReturn(2);
+        when(item.getPlannedPrintMinutes()).thenReturn(75);
         when(variation.getId()).thenReturn(variationId);
         when(variation.getEstimatedPrintMinutes()).thenReturn(30);
         when(orders.findById(orderId)).thenReturn(Optional.of(order));
@@ -135,6 +141,36 @@ class MarketplaceUseCaseTest {
 
         useCase.changeOrderStatus(orderId, MarketplaceOrderStatus.APPROVED);
 
-        verify(productionOrders).save(any(ProductionOrder.class));
+        ArgumentCaptor<ProductionOrder> productionOrder = ArgumentCaptor.forClass(ProductionOrder.class);
+        verify(productionOrders).save(productionOrder.capture());
+        assertThat(productionOrder.getValue().getPlannedPrintMinutes()).isEqualTo(75);
+    }
+
+    @Test
+    void sendingApprovedOrderToProductionQueuesOrdersAwaitingSlicing() {
+        UUID orderId = UUID.randomUUID();
+        UUID itemId = UUID.randomUUID();
+        MarketplaceOrder order = mock(MarketplaceOrder.class);
+        MarketplaceOrderItem item = mock(MarketplaceOrderItem.class);
+        ProductionOrder productionOrder = mock(ProductionOrder.class);
+        ProductVariation variation = mock(ProductVariation.class);
+
+        when(order.getId()).thenReturn(orderId);
+        when(order.getItems()).thenReturn(List.of(item));
+        when(item.getId()).thenReturn(itemId);
+        when(item.getVariation()).thenReturn(variation);
+        when(item.getQuantity()).thenReturn(1);
+        when(variation.getId()).thenReturn(UUID.randomUUID());
+        when(orders.findById(orderId)).thenReturn(Optional.of(order));
+        when(productionOrders.findByOrderItemId(itemId)).thenReturn(Optional.of(productionOrder));
+        when(productionOrder.getStatus()).thenReturn(ProductionStatus.AWAITING_SLICING);
+        when(productionOrder.transitionTo(ProductionStatus.QUEUED, "Pedido enviado para produção."))
+                .thenReturn(ProductionStatus.AWAITING_SLICING);
+
+        useCase.changeOrderStatus(orderId, MarketplaceOrderStatus.IN_PRODUCTION);
+
+        verify(productionOrder).transitionTo(ProductionStatus.QUEUED, "Pedido enviado para produção.");
+        verify(productionOrders).save(productionOrder);
+        verify(productionEvents).save(any());
     }
 }

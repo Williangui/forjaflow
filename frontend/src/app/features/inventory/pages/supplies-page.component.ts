@@ -23,7 +23,6 @@ interface CharacteristicCategory {
 }
 
 interface SupplyFormValue {
-  sku: string;
   name: string;
   unit: string;
   minimumQuantity: number;
@@ -77,7 +76,6 @@ interface CharacteristicValueFormValue {
       <section class="panel create-panel">
         <div class="panel-heading"><div><h2>Novo insumo</h2><p>Cadastre caixas, etiquetas e materiais auxiliares.</p></div></div>
         <form class="inline-form supply-form" novalidate (submit)="createSupply($event)">
-          <label>SKU<input [formField]="supplyForm.sku"></label>
           <label>Nome<input [formField]="supplyForm.name"></label>
           <label>Unidade<input [formField]="supplyForm.unit" placeholder="un, m, kg"></label>
           <label>Estoque mínimo<input type="number" [formField]="supplyForm.minimumQuantity"></label>
@@ -169,7 +167,7 @@ export class SuppliesPageComponent {
   readonly notice = signal('');
   readonly error = signal('');
   readonly supplyModel = signal<SupplyFormValue>({
-    sku: '', name: '', unit: 'un', minimumQuantity: 0, unitCost: 0,
+    name: '', unit: 'un', minimumQuantity: 0, unitCost: 0,
   });
   readonly categoryModel = signal<CategoryFormValue>({ name: '' });
   readonly characteristicValueModel = signal<CharacteristicValueFormValue>({ categoryId: '', value: '' });
@@ -177,8 +175,6 @@ export class SuppliesPageComponent {
     supplyId: '', type: 'PURCHASE', quantity: 1, direction: 'IN', note: '',
   });
   readonly supplyForm = form(this.supplyModel, (path) => {
-    required(path.sku);
-    maxLength(path.sku, 80);
     required(path.name);
     maxLength(path.name, 160);
     required(path.unit);
@@ -219,7 +215,7 @@ export class SuppliesPageComponent {
         }).subscribe({
           next: () => {
             this.notice.set('Insumo cadastrado com sucesso.');
-            this.supplyModel.set({ sku: '', name: '', unit: 'un', minimumQuantity: 0, unitCost: 0 });
+            this.supplyModel.set({ name: '', unit: 'un', minimumQuantity: 0, unitCost: 0 });
             this.selectedCategoryId.set('');
             this.selectedCharacteristicValueId.set('');
             this.reload();

@@ -19,15 +19,21 @@ interface UserRecord {
   template: `
     <main class="page-content">
       <header class="page-heading">
-        <div><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Usuários</h1></div>
+        <div><p class="eyebrow">ADMINISTRAÇÃO</p><h1>Usuários</h1>
+          <p class="muted">Gerencie os acessos da equipe e as empresas disponíveis para cada pessoa.</p></div>
       </header>
 
       @if (notice()) { <div class="alert success-message" role="status">{{ notice() }}</div> }
       @if (error()) { <div class="alert error-message" role="alert">{{ error() }}</div> }
 
       <section class="panel create-panel">
-        <div class="panel-heading"><div><h2>Novo usuário</h2><p>Cadastre um acesso para a equipe.</p></div></div>
-        <form class="inline-form" (submit)="create($event)">
+        <div class="panel-heading admin-form-heading">
+          <span class="admin-heading-icon user-heading-icon">U</span>
+          <div><h2>{{ editingUserId() ? 'Empresas do usuário' : 'Adicionar à equipe' }}</h2>
+            <p>{{ editingUserId() ? 'Atualize as empresas vinculadas a esta pessoa.' : 'Crie um acesso e defina seu perfil e suas empresas.' }}</p></div>
+          <span class="admin-count">{{ users().length }} {{ users().length === 1 ? 'pessoa' : 'pessoas' }}</span>
+        </div>
+        <form class="inline-form user-form" (submit)="create($event)">
           @if (!editingUserId()) {
             <label>Nome<input name="name" [value]="name()" (input)="name.set(inputValue($event))" maxlength="120"></label>
             <label>Usuário<input name="username" [value]="username()" (input)="username.set(inputValue($event))" minlength="3" maxlength="80"></label>
@@ -38,12 +44,15 @@ interface UserRecord {
             </select></label>
           }
           <fieldset class="company-memberships">
-            <legend>Empresas vinculadas</legend>
+            <legend>Empresas disponíveis para este usuário</legend>
             @for (company of companyContext.companies(); track company.id) {
               <label class="company-option">
                 <input type="checkbox" [checked]="selectedCompanyIds().includes(company.id)"
                   (change)="toggleCompany(company.id, $event)">
-                <span>{{ company.name }}</span>
+                <span class="company-option-content">
+                  <strong>{{ company.name }}</strong>
+                  <small>{{ company.segment === 'PERSONALIZADOS' ? 'Personalizados' : 'Impressão 3D' }}</small>
+                </span>
               </label>
             }
             @if (!companyContext.companies().length) {
@@ -60,20 +69,49 @@ interface UserRecord {
       </section>
 
       <section class="panel data-panel">
-        <div class="panel-heading"><div><h2>Equipe cadastrada</h2><p>{{ users().length }} usuário(s)</p></div></div>
-        <div class="table-wrap"><table>
-          <thead><tr><th>Nome</th><th>Usuário</th><th>Perfil</th><th>Empresas</th><th>Status</th><th></th></tr></thead>
-          <tbody>
+        <div class="panel-heading admin-list-heading"><div><p class="eyebrow">ACESSOS DO SISTEMA</p>
+          <h2>Equipe cadastrada</h2><p>Perfis, empresas vinculadas e status de cada acesso.</p></div>
+          <span class="admin-count">{{ users().length }} cadastrados</span></div>
+        @if (users().length) {
+          <div class="admin-card-grid user-card-grid">
             @for (user of users(); track user.id) {
-              <tr><td>{{ user.name }}</td><td><strong>{{ user.username }}</strong></td>
-                <td>{{ user.role === 'ADMIN' ? 'Administrador' : 'Operador' }}</td>
-                <td>{{ companyNames(user) }}</td>
-                <td>{{ user.active ? 'Ativo' : 'Inativo' }}</td>
-                <td><button class="secondary-button" type="button" (click)="editCompanies(user)">
-                  Vincular empresas</button></td></tr>
+              <article class="admin-record-card user-record-card">
+                <div class="admin-record-top">
+                  <span class="admin-record-avatar user-record-avatar">{{ user.name.charAt(0).toUpperCase() }}</span>
+                  <span class="admin-status" [class.status-active]="user.active">
+                    <i></i>{{ user.active ? 'Ativo' : 'Inativo' }}
+                  </span>
+                </div>
+                <div class="admin-record-copy">
+                  <h3>{{ user.name }}</h3><span class="admin-username">@{{ user.username }}</span>
+                </div>
+                <div class="user-meta">
+                  <span class="role-badge" [class.admin-role-badge]="user.role === 'ADMIN'">
+                    {{ user.role === 'ADMIN' ? 'Administrador' : 'Operador' }}
+                  </span>
+                </div>
+                <div class="user-company-list">
+                  <strong>Empresas vinculadas</strong>
+                  <div class="company-chip-list">
+                    @for (company of user.companies ?? companyRecords(user); track company.id) {
+                      <span class="company-chip">{{ company.name }}</span>
+                    } @empty {
+                      <span class="muted">Nenhuma empresa vinculada</span>
+                    }
+                  </div>
+                </div>
+                <div class="admin-record-footer">
+                  <small>Acesso e permissões</small>
+                  <button class="secondary-button" type="button" (click)="editCompanies(user)">
+                    Gerenciar empresas</button>
+                </div>
+              </article>
             }
-          </tbody>
-        </table></div>
+          </div>
+        } @else {
+          <div class="empty-state"><strong>Nenhum usuário cadastrado</strong>
+            <p>Crie um acesso para incluir pessoas na equipe.</p></div>
+        }
       </section>
     </main>
   `,
@@ -191,6 +229,12 @@ export class UsersPageComponent implements OnInit {
       .filter((company) => user.companyIds?.includes(company.id))
       .map((company) => company.name);
     return names.length ? names.join(', ') : `${user.companyIds?.length ?? 0} vinculada(s)`;
+  }
+
+  companyRecords(user: UserRecord): Array<{ id: string; name: string }> {
+    return this.companyContext.companies()
+      .filter((company) => user.companyIds?.includes(company.id))
+      .map(({ id, name }) => ({ id, name }));
   }
 
   private extractError(exception: unknown): string {

@@ -14,6 +14,10 @@ public class PricingUseCase {
         BigDecimal filamentCost = input.filamentGrams()
                 .multiply(input.filamentCostPerKg())
                 .divide(BigDecimal.valueOf(1000), 4, RoundingMode.HALF_UP);
+        return calculate(input, filamentCost);
+    }
+
+    public PriceResult calculate(PriceInput input, BigDecimal filamentCost) {
         BigDecimal energyCost = input.printerPowerWatts()
                 .multiply(input.printMinutes())
                 .multiply(input.electricityRatePerKwh())

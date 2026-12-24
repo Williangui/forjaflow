@@ -33,22 +33,41 @@
     <header class="topbar">
       <div class="breadcrumb"><span>ForjaFlow</span><span class="crumb-separator">/</span><strong>ERP</strong></div>
       <div class="topbar-right">
-        @if (companyContext.companies().length > 1) {
-          <label class="company-switcher">Empresa ativa
-            <select [value]="companyContext.activeCompanyId() ?? ''" (change)="selectCompany($event)">
+        @if (companyContext.ready() && companyContext.companies().length > 1) {
+          <label class="company-switcher">
+            <span class="company-switcher-label"><span class="company-switcher-icon">⌂</span>Empresa</span>
+            <select (change)="selectCompany($event)">
               @for (company of companyContext.companies(); track company.id) {
-                <option [value]="company.id">{{ company.name }} ·
+                <option [value]="company.id" [selected]="company.id === companyContext.activeCompanyId()">{{ company.name }} ·
                   {{ company.segment === 'PERSONALIZADOS' ? 'Personalizados' : 'Impressão 3D' }}</option>
               }
             </select>
           </label>
-        } @else if (companyContext.activeCompany(); as company) {
-          <span class="active-company-name">{{ company.name }}</span>
+        } @else if (companyContext.ready() && companyContext.activeCompany(); as company) {
+          <span class="active-company-name"><span class="company-switcher-icon">⌂</span>{{ company.name }}</span>
+        } @else if (!companyContext.ready()) {
+          <span class="active-company-name company-loading-label">Carregando empresa…</span>
         }
         <span class="today">Manufatura em fluxo contínuo</span><span class="topbar-avatar">A</span>
       </div>
     </header>
-    <router-outlet />
+    @if (companyContext.selectionError()) {
+      <div class="company-selection-error" role="alert">
+        Não foi possível confirmar a empresa selecionada. Atualize a página e tente novamente.
+      </div>
+    }
+    @if (companyContext.loadError()) {
+      <section class="page-content">
+        <div class="alert error-message" role="alert">
+          Não foi possível carregar as empresas vinculadas.
+          <button class="secondary-button" type="button" (click)="companyContext.load()">Tentar novamente</button>
+        </div>
+      </section>
+    } @else if (companyContext.ready()) {
+      <router-outlet />
+    } @else {
+      <section class="page-content company-loading" role="status">Carregando empresa ativa…</section>
+    }
     <footer class="footer"><span>ForjaFlow ERP</span><span>Manufatura em fluxo contínuo</span></footer>
   </main>
 </div>

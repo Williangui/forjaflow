@@ -4,6 +4,7 @@ import br.com.forjaflow.catalog.domain.PersonalizedSupply;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 public record PersonalizedPricingInput(
         String name,
@@ -14,7 +15,11 @@ public record PersonalizedPricingInput(
         BigDecimal fixedMarketplaceFee,
         BigDecimal targetMarginPercent
 ) {
-    public record SupplyInput(String name, BigDecimal quantity, BigDecimal unitCost) {
+    public record SupplyInput(UUID inventorySupplyId, String name, BigDecimal quantity, BigDecimal unitCost) {
+        public SupplyInput(String name, BigDecimal quantity, BigDecimal unitCost) {
+            this(null, name, quantity, unitCost);
+        }
+
         public PersonalizedSupply toDomain() {
             return new PersonalizedSupply(name, quantity, unitCost);
         }

@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -40,6 +43,9 @@ public class FileAssetUseCase {
         String originalName = sanitizeFileName(file.getOriginalFilename());
         String key = UUID.randomUUID().toString();
         String contentType = file.getContentType() == null ? "application/octet-stream" : file.getContentType();
+        if (type == FileAssetType.COMPANY_LOGO) {
+            validateCompanyLogo(file, contentType);
+        }
 
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -104,6 +110,20 @@ public class FileAssetUseCase {
             return "upload";
         }
         return safe.length() > 255 ? safe.substring(safe.length() - 255) : safe;
+    }
+
+    private static void validateCompanyLogo(MultipartFile file, String contentType) {
+        if (!"image/png".equalsIgnoreCase(contentType) && !"image/jpeg".equalsIgnoreCase(contentType)) {
+            throw new IllegalArgumentException("A logo da empresa deve ser uma imagem PNG ou JPG.");
+        }
+        try (InputStream input = file.getInputStream()) {
+            BufferedImage image = ImageIO.read(input);
+            if (image == null) {
+                throw new IllegalArgumentException("O arquivo de logo não contém uma imagem PNG ou JPG válida.");
+            }
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Não foi possível validar a imagem da logo.", exception);
+        }
     }
 
     private void deleteQuietly(String key, Exception rootCause) {

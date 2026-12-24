@@ -449,6 +449,7 @@ export class DashboardPageComponent {
   }
 
   productionLabel(status: string): string {
+    if (status === 'PRINTING' && this.companyContext.isPersonalized()) return 'Montando';
     return productionStatusLabels[status] ?? status;
   }
 

@@ -4,6 +4,7 @@ import br.com.forjaflow.catalog.application.dto.PersonalizedPriceResult;
 import br.com.forjaflow.catalog.application.dto.PersonalizedPricingInput;
 import br.com.forjaflow.catalog.application.port.outbound.PersonalizedPricingPort;
 import br.com.forjaflow.catalog.application.port.outbound.ProductPort;
+import br.com.forjaflow.inventory.application.port.outbound.SecondarySupplyPort;
 import br.com.forjaflow.catalog.domain.CatalogSegment;
 import br.com.forjaflow.catalog.domain.PersonalizedPricing;
 import br.com.forjaflow.catalog.domain.PersonalizedSupply;
@@ -24,13 +25,15 @@ public class PersonalizedPricingUseCase {
     private final CatalogSkuGenerator skus;
     private final ProductPort products;
     private final PersonalizedPricingPort pricing;
+    private final SecondarySupplyPort inventorySupplies;
 
     @Transactional(readOnly = true)
     public PersonalizedPriceResult simulate(PersonalizedPricingInput input) {
-        return calculator.calculate(input);
+        return calculator.calculate(resolveSupplies(input));
     }
 
     public PersonalizedPriceResult save(PersonalizedPricingInput input) {
+        input = resolveSupplies(input);
         PersonalizedPriceResult result = calculator.calculate(input);
         Product product = products.save(new Product(
                 skus.next(CatalogSegment.PERSONALIZADOS, input.name()),
@@ -63,5 +66,23 @@ public class PersonalizedPricingUseCase {
                 result.suppliesCost(), result.packagingCost(), result.otherCost(), result.baseCost(),
                 result.commissionPercent(), result.commissionValue(), result.fixedMarketplaceFee(),
                 result.targetMarginPercent(), result.suggestedPrice(), result.estimatedProfit());
+    }
+
+    private PersonalizedPricingInput resolveSupplies(PersonalizedPricingInput input) {
+        List<PersonalizedPricingInput.SupplyInput> supplies = input.supplies().stream().map(supply -> {
+            if (supply.inventorySupplyId() != null) {
+                var inventorySupply = inventorySupplies.findById(supply.inventorySupplyId())
+                        .orElseThrow(() -> new EntityNotFoundException(
+                                "Insumo cadastrado não encontrado: " + supply.inventorySupplyId()));
+                return new PersonalizedPricingInput.SupplyInput(inventorySupply.getName(), supply.quantity(),
+                        inventorySupply.getUnitCost());
+            }
+            if (supply.name() == null || supply.name().isBlank() || supply.unitCost() == null) {
+                throw new IllegalArgumentException("Informe o nome e o custo unitário do item avulso.");
+            }
+            return supply;
+        }).toList();
+        return new PersonalizedPricingInput(input.name(), supplies, input.packagingCost(), input.otherCost(),
+                input.commissionPercent(), input.fixedMarketplaceFee(), input.targetMarginPercent());
     }
 }

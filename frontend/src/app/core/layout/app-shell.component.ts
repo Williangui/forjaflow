@@ -18,6 +18,7 @@ export class AppShellComponent {
     { path: '/dashboard', label: 'Visão geral', icon: '◫' },
     { path: '/catalog', label: 'Catálogo', icon: '▦' },
     { path: '/pricing', label: 'Precificação', icon: '$' },
+    { path: '/quotes', label: 'Orçamentos', icon: '▤' },
     { path: '/inventory/spools', label: 'Bobinas', icon: '◉' },
     { path: '/inventory/supplies', label: 'Insumos', icon: '▤' },
     { path: '/inventory/finished-goods', label: 'Produtos prontos', icon: '▣' },

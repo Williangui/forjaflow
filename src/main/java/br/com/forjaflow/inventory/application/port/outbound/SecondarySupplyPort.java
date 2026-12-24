@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.UUID;
 
 public interface SecondarySupplyPort extends CrudRepositoryPort<SecondarySupply, UUID> {
+    boolean existsBySkuIgnoreCase(String sku);
+
     Optional<SecondarySupply> findByIdForUpdate(UUID id);
 
     List<SecondarySupply> findAllByOrderByNameAsc();

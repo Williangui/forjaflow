@@ -26,7 +26,7 @@ export interface SpoolFormValue {
         @if (editing()) {
           <label>Código<input [value]="initialValue()?.code ?? ''" readonly></label>
         } @else {
-          <p>O código da bobina será gerado automaticamente.</p>
+          <div class="spool-code-note"><span>SKU automático</span><small>O código será gerado ao cadastrar a bobina.</small></div>
         }
         <label>Marca<input [formField]="spoolForm.brand">
           @if (spoolForm.brand().touched() && spoolForm.brand().invalid()) { <small class="field-error">Informe a marca.</small> }

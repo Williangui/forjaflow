@@ -12,7 +12,10 @@ import br.com.forjaflow.marketplace.application.dto.OrderView;
 import br.com.forjaflow.marketplace.application.dto.WebhookView;
 import br.com.forjaflow.marketplace.domain.MarketplaceOrderItem;
 import br.com.forjaflow.production.application.port.outbound.ProductionOrderPort;
+import br.com.forjaflow.production.application.port.outbound.ProductionOrderEventPort;
 import br.com.forjaflow.production.domain.ProductionOrder;
+import br.com.forjaflow.production.domain.ProductionOrderEvent;
+import br.com.forjaflow.production.domain.ProductionStatus;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,6 +35,7 @@ public class MarketplaceUseCase {
     private final ProductVariationPort variations;
     private final WebhookEventPort webhooks;
     private final ProductionOrderPort productionOrders;
+    private final ProductionOrderEventPort productionEvents;
 
     public ChannelView createChannel(String name, String displayName, BigDecimal commission, BigDecimal fixedFee,
                                      BigDecimal freeShipping) {
@@ -65,7 +69,7 @@ public class MarketplaceUseCase {
             var variation = variations.findById(line.variationId())
                     .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
                             ErrorMessages.PRODUCT_VARIATION_NOT_FOUND, line.variationId())));
-            order.addItem(variation, line.quantity(), line.unitPrice());
+            order.addItem(variation, line.quantity(), line.unitPrice(), line.plannedPrintMinutes());
         }
         order.setFees(defaultAmount(marketplaceFee), defaultAmount(shippingFee));
         return OrderView.from(orders.save(order));
@@ -86,6 +90,8 @@ public class MarketplaceUseCase {
         order.transitionTo(next);
         if (next == MarketplaceOrderStatus.APPROVED) {
             createProductionOrders(order);
+        } else if (next == MarketplaceOrderStatus.IN_PRODUCTION) {
+            queueProductionOrders(order);
         }
         return OrderView.from(order);
     }
@@ -123,7 +129,7 @@ public class MarketplaceUseCase {
             var variation = variations.findById(line.variationId())
                     .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(
                             ErrorMessages.PRODUCT_VARIATION_NOT_FOUND, line.variationId())));
-            order.addItem(variation, line.quantity(), line.unitPrice());
+            order.addItem(variation, line.quantity(), line.unitPrice(), line.plannedPrintMinutes());
         }
         order.setFees(defaultAmount(marketplaceFee), defaultAmount(shippingFee));
         return OrderView.from(orders.save(order));
@@ -139,7 +145,22 @@ public class MarketplaceUseCase {
             var variation = item.getVariation();
             String orderNumber = productionOrderNumber(order.getId(), index + 1);
             productionOrders.save(new ProductionOrder(orderNumber, item, variation, item.getQuantity(),
-                    order.getShippingDeadline(), variation.getEstimatedPrintMinutes(), order.getNotes()));
+                    order.getShippingDeadline(), item.getPlannedPrintMinutes() == null
+                    ? variation.getEstimatedPrintMinutes() : item.getPlannedPrintMinutes(), order.getNotes()));
+        }
+    }
+
+    private void queueProductionOrders(MarketplaceOrder order) {
+        for (MarketplaceOrderItem item : order.getItems()) {
+            if (item.getId() == null) continue;
+            productionOrders.findByOrderItemId(item.getId()).ifPresent(productionOrder -> {
+                if (productionOrder.getStatus() != ProductionStatus.AWAITING_SLICING) return;
+                ProductionStatus previous = productionOrder.transitionTo(ProductionStatus.QUEUED,
+                        "Pedido enviado para produção.");
+                productionOrders.save(productionOrder);
+                productionEvents.save(new ProductionOrderEvent(productionOrder, previous,
+                        ProductionStatus.QUEUED, "Pedido enviado para produção."));
+            });
         }
     }
 

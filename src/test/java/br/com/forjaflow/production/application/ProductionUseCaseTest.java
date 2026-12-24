@@ -3,6 +3,8 @@ package br.com.forjaflow.production.application;
 import br.com.forjaflow.catalog.application.port.outbound.ProductVariationPort;
 import br.com.forjaflow.catalog.domain.Material;
 import br.com.forjaflow.catalog.domain.ProductVariation;
+import br.com.forjaflow.catalog.domain.CatalogSegment;
+import br.com.forjaflow.catalog.domain.Product;
 import br.com.forjaflow.inventory.application.InventoryUseCase;
 import br.com.forjaflow.inventory.application.port.outbound.FilamentSpoolPort;
 import br.com.forjaflow.inventory.application.port.outbound.FinishedGoodsMovementPort;
@@ -143,6 +145,40 @@ class ProductionUseCaseTest {
         when(printers.findById(printerId)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> useCase.assignPrinter(orderId, printerId))
                 .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void assignsPrinterToAnOrderAlreadyPrintingAndRejectsPrintersForPersonalizedOrders() {
+        UUID orderId = UUID.randomUUID();
+        UUID printerId = UUID.randomUUID();
+        ProductVariation threeDVariation = mock(ProductVariation.class);
+        when(threeDVariation.getId()).thenReturn(UUID.randomUUID());
+        ProductionOrder printing = new ProductionOrder("PO-PRINTING", null, threeDVariation,
+                1, null, 40, null);
+        printing.transitionTo(ProductionStatus.PRINTING, null);
+        Printer printer = mock(Printer.class);
+        when(printer.getId()).thenReturn(printerId);
+        when(productionOrders.findById(orderId)).thenReturn(Optional.of(printing));
+        when(printers.findById(printerId)).thenReturn(Optional.of(printer));
+
+        assertThat(useCase.assignPrinter(orderId, printerId).printerId()).isEqualTo(printerId);
+        verify(productionOrders).save(printing);
+
+        Product personalized = new Product("CUSTOM", "Personalizado", CatalogSegment.PERSONALIZADOS);
+        personalized.addVariation("CUSTOM-V1", "Peça");
+        ProductVariation personalizedVariation = personalized.getVariations().iterator().next();
+        ProductionOrder customOrder = new ProductionOrder("PO-CUSTOM", null,
+                personalizedVariation, 1, null, null, null);
+        UUID customOrderId = UUID.randomUUID();
+        when(productionOrders.findById(customOrderId)).thenReturn(Optional.of(customOrder));
+
+        assertThat(customOrder.getStatus()).isEqualTo(ProductionStatus.QUEUED);
+        assertThatThrownBy(() -> useCase.assignPrinter(customOrderId, printerId))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Ordens de personalizados não usam impressoras.");
+        assertThatThrownBy(() -> useCase.recordPrintTime(customOrderId, 20, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Ordens de personalizados não registram tempo de impressão.");
     }
 
     @Test

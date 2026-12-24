@@ -88,7 +88,11 @@ public class MarketplaceOrder extends AuditedEntity {
     }
 
     public void addItem(ProductVariation variation, int quantity, BigDecimal unitPrice) {
-        MarketplaceOrderItem item = new MarketplaceOrderItem(this, variation, quantity, unitPrice);
+        addItem(variation, quantity, unitPrice, null);
+    }
+
+    public void addItem(ProductVariation variation, int quantity, BigDecimal unitPrice, Integer plannedPrintMinutes) {
+        MarketplaceOrderItem item = new MarketplaceOrderItem(this, variation, quantity, unitPrice, plannedPrintMinutes);
         items.add(item);
         grossAmount = grossAmount.add(item.getLineTotal());
         recalculateNet();

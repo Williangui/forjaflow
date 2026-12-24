@@ -104,6 +104,39 @@ class PersonalizedPricingApiIntegrationTest {
         }
     }
 
+    @Test
+    void usesRegisteredSupplyCostAndGeneratesItsSkuAutomatically() throws Exception {
+        MvcResult createdSupply = mockMvc.perform(post("/api/v1/inventory/supplies")
+                        .with(user("operator"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"MDF Premium","unit":"un","minimumQuantity":0,"unitCost":7.25}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.sku").value("MDF-000001"))
+                .andReturn();
+        String supplyId = new ObjectMapper().readTree(createdSupply.getResponse().getContentAsString())
+                .get("id").asText();
+
+        mockMvc.perform(post("/api/v1/pricing/personalizados/simulate")
+                        .with(user("operator"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "name":"Produto com insumo",
+                                  "supplies":[{"inventorySupplyId":"%s","quantity":2,"unitCost":0}],
+                                  "packagingCost":0,
+                                  "otherCost":0,
+                                  "commissionPercent":0,
+                                  "fixedMarketplaceFee":0,
+                                  "targetMarginPercent":30
+                                }
+                                """.formatted(supplyId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.suppliesCost").value(14.5))
+                .andExpect(jsonPath("$.supplies[0].unitCost").value(7.25));
+    }
+
     private static String request(String name) {
         return """
                 {

@@ -111,10 +111,13 @@ public class ProductionUseCase {
 
     public ProductionView assignPrinter(UUID id, UUID printerId) {
         ProductionOrder order = findProductionOrder(id);
+        if (order.getVariation().getSegment() == br.com.forjaflow.catalog.domain.CatalogSegment.PERSONALIZADOS) {
+            throw new IllegalArgumentException("Ordens de personalizados não usam impressoras.");
+        }
         Printer printer = printers.findById(printerId)
                 .orElseThrow(() -> new EntityNotFoundException(ErrorMessages.format(ErrorMessages.PRINTER_NOT_FOUND, printerId)));
         order.assignPrinter(printer);
-        return ProductionView.from(order);
+        return ProductionView.from(productionOrders.save(order));
     }
 
     public ProductionView changeProductionStatus(UUID id, ProductionStatus status, String note) {
@@ -148,6 +151,9 @@ public class ProductionUseCase {
 
     public void recordPrintTime(UUID id, int minutes, String note) {
         ProductionOrder order = findProductionOrder(id);
+        if (order.getVariation().getSegment() == br.com.forjaflow.catalog.domain.CatalogSegment.PERSONALIZADOS) {
+            throw new IllegalArgumentException("Ordens de personalizados não registram tempo de impressão.");
+        }
         if (order.getPrinterId() == null) throw new IllegalArgumentException(ErrorMessages.ASSIGN_PRINTER_BEFORE_PRINT_TIME);
         Printer printer = printers.findById(order.getPrinterId()).orElseThrow();
         order.recordActualPrintMinutes(minutes);

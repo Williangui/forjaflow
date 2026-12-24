@@ -21,6 +21,8 @@ import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.security.Provider;
 import java.security.Security;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -65,6 +67,21 @@ class FileAssetUseCaseTest {
         assertThat(stored.checksumSha256()).isEqualTo(
                 "594207d1dbcfa5154db706b64923e9df20d862bc3023144bda2a85f49b0fd50f");
         verify(storage).store(anyString(), any(), any(Long.class), org.mockito.ArgumentMatchers.eq("model/3mf"));
+    }
+
+    @Test
+    void onlyStoresValidPngOrJpegCompanyLogos() throws Exception {
+        assertThatThrownBy(() -> useCase.store(new MockMultipartFile(
+                "file", "logo.svg", "image/svg+xml", "<svg/>".getBytes()), FileAssetType.COMPANY_LOGO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A logo da empresa deve ser uma imagem PNG ou JPG.");
+
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(2, 2, BufferedImage.TYPE_INT_RGB), "png", png);
+        var stored = useCase.store(new MockMultipartFile(
+                "file", "logo.png", "image/png", png.toByteArray()), FileAssetType.COMPANY_LOGO);
+
+        assertThat(stored.contentType()).isEqualTo("image/png");
     }
 
     @Test

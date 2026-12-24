@@ -41,15 +41,17 @@ class InventoryManagementUseCaseTest {
     private final ProductVariationPort variations = mock(ProductVariationPort.class);
     private final SupplyCharacteristicCategoryPort characteristicCategories = mock(SupplyCharacteristicCategoryPort.class);
     private final SupplyCharacteristicValuePort characteristicValues = mock(SupplyCharacteristicValuePort.class);
+    private final SupplySkuGenerator supplySkus = mock(SupplySkuGenerator.class);
     private final InventoryManagementUseCase useCase = new InventoryManagementUseCase(
             supplies, supplyMovements, finishedGoods, finishedMovements, variations,
-            characteristicCategories, characteristicValues);
+            characteristicCategories, characteristicValues, supplySkus);
 
     @BeforeEach
     void resetMocks() {
         org.mockito.Mockito.reset(supplies, supplyMovements, finishedGoods, finishedMovements, variations,
-                characteristicCategories, characteristicValues);
+                characteristicCategories, characteristicValues, supplySkus);
         when(supplies.save(any(SecondarySupply.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(supplySkus.next(org.mockito.ArgumentMatchers.anyString())).thenReturn("BOX-000001");
         when(finishedGoods.save(any(FinishedGoodsStock.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(supplyMovements.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(finishedMovements.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
@@ -61,7 +63,7 @@ class InventoryManagementUseCaseTest {
 
     @Test
     void createsAndListsSupplies() {
-        SupplyView created = useCase.createSupply("BOX", "Box", "unit", null, null, null);
+        SupplyView created = useCase.createSupply("Box", "unit", null, null, null);
         assertThat(created.quantity()).isEqualByComparingTo("0");
         assertThat(created.minimumQuantity()).isEqualByComparingTo("0");
 
@@ -87,7 +89,7 @@ class InventoryManagementUseCaseTest {
         UUID valueId = UUID.randomUUID();
         SupplyCharacteristicValue characteristicValue = new SupplyCharacteristicValue(category, "Verde");
         when(characteristicValues.findById(valueId)).thenReturn(Optional.of(characteristicValue));
-        SupplyView supply = useCase.createSupply("BOX", "Box", "un", null, null, valueId);
+        SupplyView supply = useCase.createSupply("Box", "un", null, null, valueId);
         assertThat(supply.characteristicCategory()).isEqualTo("Cor");
         assertThat(supply.characteristicValue()).isEqualTo("Verde");
     }
@@ -114,7 +116,7 @@ class InventoryManagementUseCaseTest {
 
         UUID valueId = UUID.randomUUID();
         when(characteristicValues.findById(valueId)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> useCase.createSupply("BOX", "Box", "un", null, null, valueId))
+        assertThatThrownBy(() -> useCase.createSupply("Box", "un", null, null, valueId))
                 .isInstanceOf(EntityNotFoundException.class);
     }
 

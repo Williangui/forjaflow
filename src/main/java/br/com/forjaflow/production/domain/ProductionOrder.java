@@ -3,6 +3,7 @@ package br.com.forjaflow.production.domain;
 import br.com.forjaflow.shared.i18n.ErrorMessages;
 import br.com.forjaflow.shared.persistence.AuditedEntity;
 import br.com.forjaflow.catalog.domain.ProductVariation;
+import br.com.forjaflow.catalog.domain.CatalogSegment;
 import br.com.forjaflow.marketplace.domain.MarketplaceOrderItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -69,7 +70,8 @@ public class ProductionOrder extends AuditedEntity {
         this.dueAt = dueAt;
         this.plannedPrintMinutes = plannedPrintMinutes;
         this.notes = notes;
-        this.status = plannedPrintMinutes == null ? ProductionStatus.AWAITING_SLICING : ProductionStatus.QUEUED;
+        this.status = variation.getSegment() == CatalogSegment.PERSONALIZADOS || plannedPrintMinutes != null
+                ? ProductionStatus.QUEUED : ProductionStatus.AWAITING_SLICING;
     }
 
     public void assignPrinter(Printer printer) {

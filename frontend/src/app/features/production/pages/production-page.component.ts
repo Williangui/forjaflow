@@ -87,7 +87,9 @@ const statusNames: Record<string, string> = {
           </label>
           <label>Item do pedido (opcional)<input [formField]="productionForm.orderItemId"></label>
           <label>Quantidade<input type="number" [formField]="productionForm.quantity"></label>
-          <label>Tempo planejado (min)<input type="number" [formField]="productionForm.plannedPrintMinutes"></label>
+          @if (companyContext.isThreeD()) {
+            <label>Tempo planejado (min)<input type="number" [formField]="productionForm.plannedPrintMinutes"></label>
+          }
           <button class="primary-button" type="submit">+ Criar ordem</button>
         </form>
       </section>
@@ -122,12 +124,15 @@ const statusNames: Record<string, string> = {
                       </select>
                     </label>
                   }
-                  @if (order.status === 'PRINTING') {
+                  @if (companyContext.isThreeD() && order.status === 'PRINTING') {
+                    @if (order.plannedPrintMinutes) {
+                      <span class="planned-print-time">Previsto na precificação: {{ order.plannedPrintMinutes }} min</span>
+                    }
                     <label class="compact-field">Tempo real (min)
-                      <input type="number" min="1" [value]="printTime(order.id)"
+                      <input type="number" min="1" [value]="printTime(order)"
                         (input)="setPrintTime(order.id, $event)">
                     </label>
-                    <button class="secondary-button" type="button" [disabled]="!printTime(order.id)"
+                    <button class="secondary-button" type="button" [disabled]="!printTime(order)"
                       (click)="recordPrintTime(order)">Registrar tempo</button>
                   }
                 </div>
@@ -214,8 +219,12 @@ export class ProductionPageComponent {
     if (!printerId) {
       return;
     }
+    this.error.set('');
     this.#api.update(`production-orders/${orderId}/printer`, { printerId }).subscribe({
-      next: () => this.reload(),
+      next: () => {
+        this.notice.set('Impressora atribuída à ordem.');
+        this.reload();
+      },
       error: (error: HttpErrorResponse) => this.error.set(apiError(error)),
     });
   }
@@ -231,7 +240,7 @@ export class ProductionPageComponent {
   }
 
   recordPrintTime(order: ProductionOrder): void {
-    const minutes = this.printTime(order.id);
+    const minutes = this.printTime(order);
     if (minutes <= 0) {
       return;
     }
@@ -250,8 +259,8 @@ export class ProductionPageComponent {
     this.#printTimes.update((times) => ({ ...times, [orderId]: Number.isFinite(minutes) ? minutes : 0 }));
   }
 
-  printTime(orderId: string): number {
-    return this.#printTimes()[orderId] ?? 0;
+  printTime(order: ProductionOrder): number {
+    return this.#printTimes()[order.id] ?? order.plannedPrintMinutes ?? 0;
   }
 
   next(status: string): string[] {
@@ -259,6 +268,7 @@ export class ProductionPageComponent {
   }
 
   statusName(status: string): string {
+    if (status === 'PRINTING' && this.companyContext.isPersonalized()) return 'Montando';
     return statusNames[status] ?? status;
   }
 

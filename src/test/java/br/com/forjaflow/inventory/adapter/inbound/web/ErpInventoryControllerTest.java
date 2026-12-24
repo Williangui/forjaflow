@@ -22,14 +22,14 @@ class ErpInventoryControllerTest {
     @Test
     void delegatesSupplyOperations() {
         UUID supplyId = UUID.randomUUID();
-        SupplyRequest request = new SupplyRequest("BOX", "Box", "unit", BigDecimal.ONE, BigDecimal.TEN, null);
+        SupplyRequest request = new SupplyRequest("Box", "unit", BigDecimal.ONE, BigDecimal.TEN, null);
         SupplyMovementRequest movement = new SupplyMovementRequest(null, BigDecimal.ONE, "IN", "Purchase");
 
         controller.createSupply(request);
         controller.listSupplies();
         controller.moveSupply(supplyId, movement);
 
-        verify(inventory).createSupply("BOX", "Box", "unit", BigDecimal.ONE, BigDecimal.TEN, null);
+        verify(inventory).createSupply("Box", "unit", BigDecimal.ONE, BigDecimal.TEN, null);
         verify(inventory).listSupplies();
         verify(inventory).moveSupply(supplyId, null, BigDecimal.ONE, "IN", "Purchase");
     }

@@ -28,16 +28,28 @@ public class MarketplaceOrderItem extends CreatedEntity {
     @Column(name = "unit_price", nullable = false, precision = 14, scale = 2)
     private BigDecimal unitPrice;
 
+    @Column(name = "planned_print_minutes")
+    private Integer plannedPrintMinutes;
+
     protected MarketplaceOrderItem() {
     }
 
-    MarketplaceOrderItem(MarketplaceOrder order, ProductVariation variation, int quantity, BigDecimal unitPrice) {
+    MarketplaceOrderItem(MarketplaceOrder order, ProductVariation variation, int quantity, BigDecimal unitPrice,
+                         Integer plannedPrintMinutes) {
         if (quantity <= 0) throw new IllegalArgumentException(ErrorMessages.QUANTITY_MUST_BE_POSITIVE);
         if (unitPrice == null || unitPrice.signum() < 0) throw new IllegalArgumentException(ErrorMessages.UNIT_PRICE_CANNOT_BE_NEGATIVE);
+        if (plannedPrintMinutes != null && plannedPrintMinutes <= 0) {
+            throw new IllegalArgumentException(ErrorMessages.PRINT_MINUTES_MUST_BE_POSITIVE);
+        }
         this.order = order;
         this.variation = variation;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
+        this.plannedPrintMinutes = plannedPrintMinutes;
+    }
+
+    MarketplaceOrderItem(MarketplaceOrder order, ProductVariation variation, int quantity, BigDecimal unitPrice) {
+        this(order, variation, quantity, unitPrice, null);
     }
 
     public BigDecimal getLineTotal() { return unitPrice.multiply(BigDecimal.valueOf(quantity)); }

@@ -7,5 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 
 public record CompanyView(UUID id, String name, CompanySegment segment, boolean active,
-                          Set<CompanyFeature> availableFeatures) {
+                          Set<CompanyFeature> availableFeatures, UUID logoAssetId, String email,
+                          String whatsapp, String instagram, String paymentConditions,
+                          int defaultDeliveryDays, int quoteValidityDays, boolean hasLogo) {
 }

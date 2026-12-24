@@ -33,7 +33,7 @@ public class ErpInventoryController {
     @PostMapping("/supplies")
     @org.springframework.web.bind.annotation.ResponseStatus(HttpStatus.CREATED)
     public SupplyView createSupply(@Valid @RequestBody SupplyRequest request) {
-        return inventory.createSupply(request.sku(), request.name(), request.unit(),
+        return inventory.createSupply(request.name(), request.unit(),
                 request.minimumQuantity(), request.unitCost(), request.characteristicValueId());
     }
 
